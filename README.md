@@ -1,0 +1,108 @@
+# Die Broke
+
+A personal planner for money and experiences. It shows how the things you want to do in each season of life affect your portfolio, and how much you can safely spend on living.
+
+Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book or its author.
+
+**Status:** planning. No code yet; see [Roadmap](#roadmap).
+
+## The idea
+
+- Money is a means to experiences, not the goal. The aim is to get the most out of life, not to die with the most money.
+- Experiences pay a "memory dividend", so having them earlier is worth more.
+- Life splits into time buckets (5–10 year seasons), and some experiences only fit certain windows of health, age and free time.
+- Net worth should peak at some point and then be spent down on purpose, with a safety floor so you never run out.
+- The app answers "What can I safely spend on living, and when?" rather than "Am I saving enough?"
+
+## Planned features
+
+- **Life timeline:** an age axis split into buckets, experiences placed in them, and the net-worth curve above.
+- **Experience cards:** cost, one-off or recurring, target bucket or age, physical intensity, who it's with, priority, status and rating.
+- **Spend-down projection:** accounts, contributions, returns, income and spending, projected to a chosen end age and aiming near zero.
+- **Impact panel:** how each experience changes your net-worth peak, retirement date and ending balance, plus how many hours of work it costs.
+- **Safe to spend:** this year's experience budget that still lands on your target and stays above your floor.
+- **Window alerts:** a bucket is closing, or a physical experience is drifting past your expected high-energy years.
+- **Leftover-money warning:** money projected to be unspent at death.
+- **Scenarios:** what-if changes (experiences switched off or moved) compared side by side.
+- **Export/import:** the whole plan as a JSON file, for backups and later migration.
+
+## Tech stack
+
+- **TypeScript** throughout
+- **React + Vite**: a single-page app, installable as a PWA (`vite-plugin-pwa`)
+- **Tailwind CSS + shadcn/ui** for styling and components
+- **Recharts** for the net-worth chart; custom SVG for the life timeline
+- **React Hook Form + Zod** for forms and validation
+- **Dexie** (IndexedDB) for storage in the browser
+- **Zustand** for the what-if sandbox
+- **Vitest** for tests
+
+Added later, when hosting: **Supabase** (Postgres, login, row-level security), **TanStack Query**, and **Cloudflare Pages**.
+
+## Architecture
+
+The app runs locally first: everything runs in the browser and data stays on your machine.
+
+```
+src/
+  engine/   projection math: pure TypeScript, no React or storage imports
+  data/     all storage code; screens use only the hooks exported here
+  ...       screens and components
+```
+
+### Rules
+
+- Screens never touch storage directly. They call hooks in `src/data` (`useExperiences()`, `saveExperience()`), so storage can be swapped without changing screens.
+- The engine is pure: the same inputs always give the same outputs, with no React, Dexie or network code.
+- Money is stored as integer cents.
+- Projections are in today's dollars (adjusted for inflation).
+- Every record has an app-generated UUID and a `userId` (a fixed local id for now), so moving to Supabase needs no reshaping.
+- What-if changes live in Zustand and never touch saved data unless saved as a scenario.
+
+## Projection engine
+
+- Steps year by year from your current age to your end age.
+- Uses one flat effective tax rate in v1.
+- Outputs net worth at each age, the peak age, the age money runs out (if it does), and the ending balance.
+- **Safe to spend:** a binary search for the largest extra yearly spending that keeps you above the floor and on target.
+- **Impact of an experience:** the plan run with and without it, compared.
+- **Later:** Monte Carlo in a Web Worker.
+
+## Data model
+
+- **profile:** birth date, end age, age your high-energy years end, floor, target ending balance, tax rate
+- **accounts:** type (cash, taxable, 401k, Roth, home), balance, yearly contribution, expected return
+- **income:** salary, Social Security, pension; each with a start and end age
+- **spending:** baseline survival cost plus lifestyle spending, which can change over time
+- **buckets:** name, start age, end age
+- **experiences:** title, cost, one-off or recurring, bucket or target age, physical intensity (1–5), people, priority, status, rating
+- **scenarios:** a name plus its changes, stored as JSON
+
+## Roadmap
+
+- [ ] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
+- [ ] 2. Projection engine, with tests checked against a trusted spreadsheet
+- [ ] 3. Profile, accounts and income forms; net-worth chart; JSON export/import
+- [ ] 4. Buckets, experiences and the life timeline
+- [ ] 5. Impact panel, safe to spend, and side-by-side scenarios
+- [ ] 6. Polish
+- [ ] 7. Hosting: Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, import from JSON, deploy to Cloudflare Pages, install on phone
+
+## Getting started
+
+Available after milestone 1. Requires Node.js (current LTS).
+
+```bash
+npm install
+npm run dev    # http://localhost:5173
+npm test
+```
+
+## Before opening to others
+
+- Turn on sign-ups, and add a landing page, a privacy policy and a disclaimer.
+- Move Supabase to the paid plan; free projects pause when idle.
+
+## Disclaimer
+
+A personal project for planning and exploration. Not financial advice.
