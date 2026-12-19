@@ -33,7 +33,10 @@ function AddExperienceForm() {
     const targetAge = age.trim() === '' ? null : Number(age)
     if (title.trim() === '') return setError('Give it a name.')
     if (costCents === null) return setError('Enter a cost like 4500 or 1,250.50.')
-    if (targetAge !== null && !(Number.isInteger(targetAge) && targetAge >= 0 && targetAge <= 120)) {
+    if (
+      targetAge !== null &&
+      !(Number.isInteger(targetAge) && targetAge >= 0 && targetAge <= 120)
+    ) {
       return setError('Age should be a whole number from 0 to 120.')
     }
     await saveExperience({ title: title.trim(), costCents, targetAge })
@@ -53,16 +56,33 @@ function AddExperienceForm() {
         <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
           <div className="grid gap-2">
             <Label htmlFor="title">Experience</Label>
-            <Input id="title" placeholder="Two weeks in Japan" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input
+              id="title"
+              placeholder="Two weeks in Japan"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="cost">Cost ($)</Label>
-              <Input id="cost" inputMode="decimal" placeholder="6,000" value={cost} onChange={(e) => setCost(e.target.value)} />
+              <Input
+                id="cost"
+                inputMode="decimal"
+                placeholder="6,000"
+                value={cost}
+                onChange={(e) => setCost(e.target.value)}
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="age">At age (optional)</Label>
-              <Input id="age" inputMode="numeric" placeholder="35" value={age} onChange={(e) => setAge(e.target.value)} />
+              <Input
+                id="age"
+                inputMode="numeric"
+                placeholder="35"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+              />
             </div>
           </div>
           {error && (

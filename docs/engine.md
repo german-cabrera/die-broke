@@ -3,9 +3,9 @@
 The engine turns a plan (your money, income, spending and experiences) into a year-by-year projection, and answers two questions on top of it: how much more could I spend, and what does one experience really cost? It lives in `src/engine`, and it's pure TypeScript: no screens, storage or network, and the same inputs always give the same outputs.
 
 ```ts
-runProjection(plan)          // yearly rows + summary
-spendableEveryYear(plan)     // most you could add to spending every year
-spendableThisYear(plan)      // most you could spend extra this year only
+runProjection(plan) // yearly rows + summary
+spendableEveryYear(plan) // most you could add to spending every year
+spendableThisYear(plan) // most you could spend extra this year only
 impactOf(plan, experienceId) // the plan with and without one experience
 ```
 

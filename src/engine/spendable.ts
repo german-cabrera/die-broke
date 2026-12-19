@@ -33,7 +33,12 @@ function largestOnTrack(plan: Plan, extra: (cents: number) => ProjectionOptions)
     (sum, r) => sum + r.incomeCents + r.taxesCents + r.spendingCents + r.experiencesCents,
     0,
   )
-  const scale = 1 + Math.abs(base.rows[0].startCents) + flows + Math.abs(plan.floorCents) + Math.abs(plan.targetEndingCents)
+  const scale =
+    1 +
+    Math.abs(base.rows[0].startCents) +
+    flows +
+    Math.abs(plan.floorCents) +
+    Math.abs(plan.targetEndingCents)
 
   let low = -scale
   let high = scale

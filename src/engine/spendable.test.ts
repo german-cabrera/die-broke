@@ -41,7 +41,10 @@ describe('spendableEveryYear', () => {
       taxRate: 0.22,
       floorCents: 2_000_000,
       targetEndingCents: 0,
-      accounts: [cash(15_000_000, 0.05), { ...cash(40_000_000), type: '401k', expectedReturn: 0.06 }],
+      accounts: [
+        cash(15_000_000, 0.05),
+        { ...cash(40_000_000), type: '401k', expectedReturn: 0.06 },
+      ],
       incomes: [amount(12_000_000, 30, 55), amount(3_000_000, 67, 90)],
       spending: [amount(5_000_000, 30, 90)],
       experiences: [amount(1_200_000, 35), amount(500_000, 40, 60)],
