@@ -3,6 +3,53 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          { "name": "dexie", "message": "Only src/data may use Dexie. Use the hooks from @/data." },
+          { "name": "dexie-react-hooks", "message": "Only src/data may use Dexie. Use the hooks from @/data." }
+        ],
+        "patterns": [
+          { "group": ["@/data/*"], "message": "Import from @/data, the folder's public entry point." },
+          { "group": ["@/engine/*"], "message": "Import from @/engine, the engine's public entry point." }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/data/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["@/engine/*"], "message": "Import from @/engine, the engine's public entry point." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/engine/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "The engine is pure: no React." },
+              { "name": "react-dom", "message": "The engine is pure: no React." },
+              { "name": "dexie", "message": "The engine is pure: no storage." },
+              { "name": "dexie-react-hooks", "message": "The engine is pure: no storage." }
+            ],
+            "patterns": [
+              { "group": ["@/*"], "message": "The engine is pure: import only from inside src/engine." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
