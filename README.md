@@ -90,9 +90,15 @@ src/
 - [x] 2. Projection engine, with hand-checked tests
 - [ ] 3. Profile, accounts and income forms; net-worth chart; JSON export/import
 - [ ] 4. Buckets, experiences and the life timeline
-- [ ] 5. Impact panel, safe to spend, and side-by-side scenarios
+- [ ] 5. Impact panel, spendable, and side-by-side scenarios
 - [ ] 6. Polish
 - [ ] 7. Hosting: Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, import from JSON, deploy to Cloudflare Pages, install on phone
+
+**Later**
+
+- **Tax rate estimator:** suggests your effective rate from filing status, state and income, using the current year's brackets.
+- **Real tax model:** yearly brackets and deductions, different rules for 401k, Roth and taxable accounts, Social Security tax and required withdrawals. Needs each account tracked separately.
+- **Monte Carlo:** many runs with random returns, in a Web Worker, so "spendable" can come with a probability.
 
 ## Getting started
 
