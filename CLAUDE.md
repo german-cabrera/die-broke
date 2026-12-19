@@ -22,6 +22,8 @@ Die Broke is a personal money + experience planner based on *Die With Zero*. The
 ### Branches
 - `main` always passes the pipeline. Never commit to it directly once the remote exists, and never force-push it.
 - Branch names: `type/short-kebab-description`, for example `feat/projection-engine`.
+- Start a new branch from the latest remote `main` (`git fetch origin && git switch -c <branch> origin/main`). Never switch to a stale local `main` first: briefly checking out old files can break a running dev server.
+- If a dev server is running when you change branches, restart it and check that it still serves the app.
 
 ### Pull requests
 - The title uses the commit format, because it becomes the squash commit on `main`.
