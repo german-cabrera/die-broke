@@ -1,5 +1,7 @@
 # Die Broke
 
+[![CI](https://github.com/german-cabrera/die-broke/actions/workflows/ci.yml/badge.svg)](https://github.com/german-cabrera/die-broke/actions/workflows/ci.yml)
+
 A personal planner for money and experiences. It shows how the things you want to do in each season of life affect your portfolio, and how much you can safely spend on living.
 
 Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book or its author.
