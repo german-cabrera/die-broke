@@ -4,7 +4,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** planning. No code yet; see [Roadmap](#roadmap).
+**Status:** milestone 1 of 7 done. The app runs locally and saves experiences in your browser. Next up: the projection engine. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -80,7 +80,7 @@ src/
 
 ## Roadmap
 
-- [ ] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
+- [x] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
 - [ ] 2. Projection engine, with tests checked against a trusted spreadsheet
 - [ ] 3. Profile, accounts and income forms; net-worth chart; JSON export/import
 - [ ] 4. Buckets, experiences and the life timeline
@@ -90,12 +90,15 @@ src/
 
 ## Getting started
 
-Available after milestone 1. Requires Node.js (current LTS).
+Requires Node.js 22 (see `.nvmrc`).
 
 ```bash
 npm install
-npm run dev    # http://localhost:5173
-npm test
+npm run dev          # http://localhost:5173
+npm test             # unit tests (Vitest)
+npm run typecheck    # TypeScript, no build
+npm run lint         # Oxlint
+npm run build        # production build in dist/
 ```
 
 ## Before opening to others
