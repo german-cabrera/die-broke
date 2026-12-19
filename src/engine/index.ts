@@ -1,5 +1,6 @@
 // Public API of the projection engine. Pure TypeScript: no React, storage
 // or network code, and the same inputs always give the same outputs.
+export { impactOf, type ExperienceImpact } from './impact'
 export { poolAccounts, runProjection, type ProjectionOptions } from './projection'
 export { spendableEveryYear, spendableThisYear } from './spendable'
 export type * from './types'
