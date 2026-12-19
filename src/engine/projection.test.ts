@@ -73,6 +73,24 @@ describe('runProjection', () => {
     expect(rows[1].extraSpendingCents).toBe(100_000)
   })
 
+  it('matches the worked example in docs/engine.md', () => {
+    const plan = makePlan({
+      startAge: 35,
+      endAge: 35,
+      taxRate: 0.22,
+      accounts: [cash(25_000_000, 0.05)],
+      incomes: [amount(9_000_000, 35)],
+      spending: [amount(4_500_000, 35)],
+      experiences: [amount(800_000, 35)],
+    })
+
+    expect(runProjection(plan).rows[0]).toMatchObject({
+      taxesCents: 1_980_000,
+      growthCents: 1_293_000,
+      endCents: 28_013_000,
+    })
+  })
+
   it('rejects an end age before the start age', () => {
     expect(() => runProjection(makePlan({ startAge: 40, endAge: 39 }))).toThrow(RangeError)
   })

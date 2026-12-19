@@ -63,7 +63,7 @@ src/
 
 ## Projection engine
 
-`src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out.
+`src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out. The full model, with formulas, a worked example and its limitations, is in **[docs/engine.md](docs/engine.md)**.
 
 - **Cash flow:** each year, income minus tax, spending and experiences is saved if positive and withdrawn if negative. Retiring is simply your salary ending.
 - **One portfolio:** all accounts except your home are pooled, with each account's return weighted by its balance. 401k balances count after tax, since that tax is still owed.
