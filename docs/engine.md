@@ -15,6 +15,16 @@ impactOf(plan, experienceId) // the plan with and without one experience
 - **Rates** are yearly fractions after inflation ("real"): `0.05` means 5% above inflation.
 - **Ages** are whole years. A projection covers every age from `startAge` (this year) to `endAge`, inclusive.
 
+## Entering your numbers
+
+- **Income:** gross, before tax and anything else comes out of your paycheck.
+- **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
+- **Paycheck deductions** other than tax and your 401k, like health insurance: count them as spending.
+- **Your own 401k contributions:** don't enter them. Whatever's left after spending is saved, so they're already counted.
+- **An employer 401k match:** add it as an income stream. Taxing it at your rate is right under a flat rate, because that money is taxed when you withdraw it.
+
+A rate measured during your working years overstates tax in retirement. The standard deduction covers more of a smaller income, and FICA doesn't apply to pensions or Social Security. So until the engine models taxes properly, retirement results lean slightly conservative.
+
 ## One year
 
 Every year follows the same four lines:
@@ -90,7 +100,7 @@ For example, $30,000 with no growth over three years gives $10,000 a year, or $3
 ## Limitations
 
 - **Returns are fixed.** Real markets vary, and a bad decade early in retirement hurts more than the average suggests. Monte Carlo (many runs with random returns) is planned.
-- **Taxes are one flat rate.** There are no brackets, required withdrawals, capital gains or Social Security rules, and a Roth and a 401k behave the same.
+- **Taxes are one flat rate.** Deductions only count through the rate you measured, so changes to them (or to your income, as in retirement) aren't reflected. There are no brackets, required withdrawals, capital gains or Social Security rules, and a Roth and a 401k behave the same.
 - **There's one portfolio.** There's no withdrawal order between accounts and no early-withdrawal penalties.
 - **The home never becomes money,** even if you'd sell or downsize.
 - **Everything inflates equally.** Healthcare that rises faster than inflation, for example, isn't modeled.
