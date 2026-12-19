@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 1 of 7 done. The app runs locally and saves experiences in your browser. Next up: the projection engine. See [Roadmap](#roadmap).
+**Status:** milestone 2 of 7 done. The app runs locally and saves experiences in your browser, and the projection engine is built and tested. Next up: forms and the net-worth chart. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -22,7 +22,7 @@ Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book
 - **Experience cards:** cost, one-off or recurring, target bucket or age, physical intensity, who it's with, priority, status and rating.
 - **Spend-down projection:** accounts, contributions, returns, income and spending, projected to a chosen end age and aiming near zero.
 - **Impact panel:** how each experience changes your net-worth peak, retirement date and ending balance, plus how many hours of work it costs.
-- **Safe to spend:** this year's experience budget that still lands on your target and stays above your floor.
+- **Spendable:** how much more you could spend every year, or this year alone, while staying above your floor and reaching your target. It's shown with the return it assumes.
 - **Window alerts:** a bucket is closing, or a physical experience is drifting past your expected high-energy years.
 - **Leftover-money warning:** money projected to be unspent at death.
 - **Scenarios:** what-if changes (experiences switched off or moved) compared side by side.
@@ -63,17 +63,21 @@ src/
 
 ## Projection engine
 
-- Steps year by year from your current age to your end age.
-- Uses one flat effective tax rate in v1.
-- Outputs net worth at each age, the peak age, the age money runs out (if it does), and the ending balance.
-- **Safe to spend:** a binary search for the largest extra yearly spending that keeps you above the floor and on target.
-- **Impact of an experience:** the plan run with and without it, compared.
-- **Later:** Monte Carlo in a Web Worker.
+`src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out. The full model, with formulas, a worked example and its limitations, is in **[docs/engine.md](docs/engine.md)**.
+
+- **Cash flow:** each year, income minus tax, spending and experiences is saved if positive and withdrawn if negative. Retiring is simply your salary ending.
+- **One portfolio:** all accounts except your home are pooled, with each account's return weighted by its balance. 401k balances count after tax, since that tax is still owed.
+- **Timing:** year by year from your current age to your end age. Returns are earned on the start-of-year balance plus half the year's cash flow, and a negative balance earns nothing.
+- **Taxes:** one flat effective rate on income. With a flat rate, paying tax when money is earned or when it's withdrawn comes out the same, so withdrawals aren't taxed again.
+- **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the floor, and the ending balance.
+- **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the floor and ends at or above the target. Negative means you'd need to cut.
+- **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
+- **Later:** Monte Carlo in a Web Worker, real tax rules, and tracking accounts separately.
 
 ## Data model
 
 - **profile:** birth date, end age, age your high-energy years end, floor, target ending balance, tax rate
-- **accounts:** type (cash, taxable, 401k, Roth, home), balance, yearly contribution, expected return
+- **accounts:** type (cash, taxable, 401k, Roth, home), balance, expected return
 - **income:** salary, Social Security, pension; each with a start and end age
 - **spending:** baseline survival cost plus lifestyle spending, which can change over time
 - **buckets:** name, start age, end age
@@ -83,12 +87,18 @@ src/
 ## Roadmap
 
 - [x] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
-- [ ] 2. Projection engine, with tests checked against a trusted spreadsheet
+- [x] 2. Projection engine, with hand-checked tests
 - [ ] 3. Profile, accounts and income forms; net-worth chart; JSON export/import
 - [ ] 4. Buckets, experiences and the life timeline
-- [ ] 5. Impact panel, safe to spend, and side-by-side scenarios
+- [ ] 5. Impact panel, spendable, and side-by-side scenarios
 - [ ] 6. Polish
 - [ ] 7. Hosting: Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, import from JSON, deploy to Cloudflare Pages, install on phone
+
+**Later**
+
+- **Tax rate estimator:** suggests your effective rate from filing status, state and income, using the current year's brackets.
+- **Real tax model:** yearly brackets and deductions, different rules for 401k, Roth and taxable accounts, Social Security tax and required withdrawals. Needs each account tracked separately.
+- **Monte Carlo:** many runs with random returns, in a Web Worker, so "spendable" can come with a probability.
 
 ## Getting started
 
