@@ -9,11 +9,20 @@
       {
         "paths": [
           { "name": "dexie", "message": "Only src/data may use Dexie. Use the hooks from @/data." },
-          { "name": "dexie-react-hooks", "message": "Only src/data may use Dexie. Use the hooks from @/data." }
+          {
+            "name": "dexie-react-hooks",
+            "message": "Only src/data may use Dexie. Use the hooks from @/data."
+          }
         ],
         "patterns": [
-          { "group": ["@/data/*"], "message": "Import from @/data, the folder's public entry point." },
-          { "group": ["@/engine/*"], "message": "Import from @/engine, the engine's public entry point." }
+          {
+            "group": ["@/data/*"],
+            "message": "Import from @/data, the folder's public entry point."
+          },
+          {
+            "group": ["@/engine/*"],
+            "message": "Import from @/engine, the engine's public entry point."
+          }
         ]
       }
     ]
@@ -26,7 +35,10 @@
           "error",
           {
             "patterns": [
-              { "group": ["@/engine/*"], "message": "Import from @/engine, the engine's public entry point." }
+              {
+                "group": ["@/engine/*"],
+                "message": "Import from @/engine, the engine's public entry point."
+              }
             ]
           }
         ]
@@ -45,7 +57,10 @@
               { "name": "dexie-react-hooks", "message": "The engine is pure: no storage." }
             ],
             "patterns": [
-              { "group": ["@/*"], "message": "The engine is pure: import only from inside src/engine." }
+              {
+                "group": ["@/*"],
+                "message": "The engine is pure: import only from inside src/engine."
+              }
             ]
           }
         ]

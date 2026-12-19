@@ -6,7 +6,10 @@ import { amount, cash, makePlan } from './test/plan'
 describe('impactOf', () => {
   it('costs exactly what you pay when nothing grows', () => {
     const trip = amount(600_000, 31)
-    const impact = impactOf(makePlan({ accounts: [cash(10_000_000)], experiences: [trip] }), trip.id)
+    const impact = impactOf(
+      makePlan({ accounts: [cash(10_000_000)], experiences: [trip] }),
+      trip.id,
+    )
 
     expect(impact).toMatchObject({ paidCents: 600_000, endingCostCents: 600_000 })
     // The balance peaks at 30, before the trip, so the peak doesn't move.
@@ -40,7 +43,10 @@ describe('impactOf', () => {
   it('leaves the other experiences in both runs', () => {
     const trip = amount(600_000, 31)
     const other = amount(100_000, 30)
-    const impact = impactOf(makePlan({ accounts: [cash(10_000_000)], experiences: [trip, other] }), trip.id)
+    const impact = impactOf(
+      makePlan({ accounts: [cash(10_000_000)], experiences: [trip, other] }),
+      trip.id,
+    )
 
     expect(impact.withoutExperience.endingCents).toBe(9_900_000)
     expect(impact.withExperience.endingCents).toBe(9_300_000)

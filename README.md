@@ -4,7 +4,7 @@
 
 A personal planner for money and experiences. It shows how the things you want to do in each season of life affect your portfolio, and how much you can safely spend on living.
 
-Inspired by *Die With Zero* by Bill Perkins (2020). Not affiliated with the book or its author.
+Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
 **Status:** milestone 2 of 7 done. The app runs locally and saves experiences in your browser, and the projection engine is built and tested. Next up: forms and the net-worth chart. See [Roadmap](#roadmap).
 

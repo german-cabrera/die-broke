@@ -13,7 +13,11 @@ describe('runProjection', () => {
   it('taxes income at the flat rate and saves the rest', () => {
     const { rows } = runProjection(makePlan({ taxRate: 0.2, incomes: [amount(5_000_000, 30, 32)] }))
 
-    expect(rows[0]).toMatchObject({ incomeCents: 5_000_000, taxesCents: 1_000_000, endCents: 4_000_000 })
+    expect(rows[0]).toMatchObject({
+      incomeCents: 5_000_000,
+      taxesCents: 1_000_000,
+      endCents: 4_000_000,
+    })
     expect(rows[2].endCents).toBe(12_000_000)
   })
 
@@ -33,9 +37,13 @@ describe('runProjection', () => {
     expect(rows.map((r) => r.endCents)).toEqual([10_000_000, 8_400_000, 7_400_000])
   })
 
-  it('earns returns on half of the year\'s cash flow', () => {
+  it("earns returns on half of the year's cash flow", () => {
     // $10,000 of income spread through the year earns half a year at 10%.
-    const plan = makePlan({ endAge: 30, accounts: [cash(0, 0.1)], incomes: [amount(1_000_000, 30)] })
+    const plan = makePlan({
+      endAge: 30,
+      accounts: [cash(0, 0.1)],
+      incomes: [amount(1_000_000, 30)],
+    })
 
     expect(runProjection(plan).rows[0]).toMatchObject({ growthCents: 50_000, endCents: 1_050_000 })
   })
@@ -43,7 +51,11 @@ describe('runProjection', () => {
   it('earns nothing on a negative balance', () => {
     // Year 30: growth on (1,000,000 - 1,500,000 / 2) at 10% is 25,000.
     // Year 31 starts negative, so it earns nothing.
-    const plan = makePlan({ endAge: 31, accounts: [cash(1_000_000, 0.1)], spending: [amount(1_500_000, 30, 31)] })
+    const plan = makePlan({
+      endAge: 31,
+      accounts: [cash(1_000_000, 0.1)],
+      spending: [amount(1_500_000, 30, 31)],
+    })
     const { rows } = runProjection(plan)
 
     expect(rows.map((r) => [r.growthCents, r.endCents])).toEqual([
@@ -61,10 +73,14 @@ describe('runProjection', () => {
       spending: [amount(4_500_000, 30, 60)],
       experiences: [amount(800_000, 35), amount(300_000, 40, 45)],
     })
-    const { rows } = runProjection(plan, { extraEveryYearCents: 100_000, extraFirstYearCents: 50_000 })
+    const { rows } = runProjection(plan, {
+      extraEveryYearCents: 100_000,
+      extraFirstYearCents: 50_000,
+    })
 
     rows.forEach((r, i) => {
-      const flows = r.incomeCents - r.taxesCents - r.spendingCents - r.experiencesCents - r.extraSpendingCents
+      const flows =
+        r.incomeCents - r.taxesCents - r.spendingCents - r.experiencesCents - r.extraSpendingCents
       expect(r.endCents).toBe(r.startCents + r.growthCents + flows)
       if (i > 0) expect(r.startCents).toBe(rows[i - 1].endCents)
       expect(Number.isInteger(r.endCents)).toBe(true)
@@ -114,7 +130,11 @@ describe('projection summary', () => {
   })
 
   it('reports the first year below the floor', () => {
-    const plan = makePlan({ floorCents: 500_000, accounts: [cash(1_000_000)], spending: [amount(300_000, 30, 32)] })
+    const plan = makePlan({
+      floorCents: 500_000,
+      accounts: [cash(1_000_000)],
+      spending: [amount(300_000, 30, 32)],
+    })
     const { summary } = runProjection(plan)
 
     // Ends at 700,000, then 400,000 (below the floor), then 100,000.
@@ -124,7 +144,11 @@ describe('projection summary', () => {
   })
 
   it('is on track when it stays above the floor and meets the target', () => {
-    const plan = makePlan({ targetEndingCents: 100_000, accounts: [cash(1_000_000)], spending: [amount(300_000, 30, 32)] })
+    const plan = makePlan({
+      targetEndingCents: 100_000,
+      accounts: [cash(1_000_000)],
+      spending: [amount(300_000, 30, 32)],
+    })
 
     expect(runProjection(plan).summary.onTrack).toBe(true)
   })
@@ -145,13 +169,20 @@ describe('poolAccounts', () => {
   })
 
   it('weights each return by after-tax balance', () => {
-    const plan = makePlan({ accounts: [cash(10_000_000, 0), { ...cash(30_000_000), type: 'taxable', expectedReturn: 0.08 }] })
+    const plan = makePlan({
+      accounts: [
+        cash(10_000_000, 0),
+        { ...cash(30_000_000), type: 'taxable', expectedReturn: 0.08 },
+      ],
+    })
 
     expect(poolAccounts(plan).expectedReturn).toBeCloseTo(0.06, 10)
   })
 
   it('averages the returns when every balance is zero', () => {
-    expect(poolAccounts(makePlan({ accounts: [cash(0, 0.04), cash(0, 0.06)] })).expectedReturn).toBeCloseTo(0.05, 10)
+    expect(
+      poolAccounts(makePlan({ accounts: [cash(0, 0.04), cash(0, 0.06)] })).expectedReturn,
+    ).toBeCloseTo(0.05, 10)
   })
 
   it('has no balance and no return without accounts', () => {

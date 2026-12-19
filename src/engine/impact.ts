@@ -26,7 +26,10 @@ export function impactOf(plan: Plan, experienceId: string): ExperienceImpact {
     experiences: plan.experiences.filter((e) => e.id !== experienceId),
   }).summary
 
-  const years = Math.max(0, Math.min(experience.endAge, plan.endAge) - Math.max(experience.startAge, plan.startAge) + 1)
+  const years = Math.max(
+    0,
+    Math.min(experience.endAge, plan.endAge) - Math.max(experience.startAge, plan.startAge) + 1,
+  )
   return {
     withExperience,
     withoutExperience,

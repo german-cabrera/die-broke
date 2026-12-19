@@ -25,7 +25,10 @@ function afterTaxCents(account: Account, taxRate: number): number {
 export function poolAccounts(plan: Plan): { balanceCents: number; expectedReturn: number } {
   const pooled = plan.accounts
     .filter((account) => account.type !== 'home')
-    .map((account) => ({ cents: afterTaxCents(account, plan.taxRate), rate: account.expectedReturn }))
+    .map((account) => ({
+      cents: afterTaxCents(account, plan.taxRate),
+      rate: account.expectedReturn,
+    }))
   if (pooled.length === 0) return { balanceCents: 0, expectedReturn: 0 }
 
   const balanceCents = pooled.reduce((sum, p) => sum + p.cents, 0)
@@ -37,7 +40,10 @@ export function poolAccounts(plan: Plan): { balanceCents: number; expectedReturn
 }
 
 function totalAt(age: number, amounts: YearlyAmount[]): number {
-  return amounts.reduce((sum, a) => (age >= a.startAge && age <= a.endAge ? sum + a.yearlyCents : sum), 0)
+  return amounts.reduce(
+    (sum, a) => (age >= a.startAge && age <= a.endAge ? sum + a.yearlyCents : sum),
+    0,
+  )
 }
 
 /**
@@ -49,7 +55,11 @@ function totalAt(age: number, amounts: YearlyAmount[]): number {
  * balance plus half the year's cash flow. A negative balance earns nothing.
  */
 export function runProjection(plan: Plan, options: ProjectionOptions = {}): Projection {
-  if (!Number.isInteger(plan.startAge) || !Number.isInteger(plan.endAge) || plan.endAge < plan.startAge) {
+  if (
+    !Number.isInteger(plan.startAge) ||
+    !Number.isInteger(plan.endAge) ||
+    plan.endAge < plan.startAge
+  ) {
     throw new RangeError(`Invalid ages: startAge ${plan.startAge}, endAge ${plan.endAge}`)
   }
   const { extraEveryYearCents = 0, extraFirstYearCents = 0 } = options
@@ -62,8 +72,10 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     const taxesCents = Math.round(incomeCents * plan.taxRate)
     const spendingCents = totalAt(age, plan.spending)
     const experiencesCents = totalAt(age, plan.experiences)
-    const extraSpendingCents = extraEveryYearCents + (age === plan.startAge ? extraFirstYearCents : 0)
-    const netCents = incomeCents - taxesCents - spendingCents - experiencesCents - extraSpendingCents
+    const extraSpendingCents =
+      extraEveryYearCents + (age === plan.startAge ? extraFirstYearCents : 0)
+    const netCents =
+      incomeCents - taxesCents - spendingCents - experiencesCents - extraSpendingCents
     const growthCents = Math.round(Math.max(balance + netCents / 2, 0) * expectedReturn)
     const endCents = balance + netCents + growthCents
 
