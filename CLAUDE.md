@@ -7,7 +7,7 @@ Die Broke is a personal money + experience planner based on _Die With Zero_. The
 ## Working rules
 
 - Ask before adding or replacing a dependency. Every library needs a reason the owner can explain.
-- Never weaken a check to make it pass: no `any`, `@ts-ignore`, `eslint-disable`, or skipped or deleted tests. If a check looks wrong, stop and ask.
+- Never weaken a check to make it pass: no `any`, `@ts-ignore`, `oxlint-disable`, skipped or deleted tests, or `--no-verify` to skip the git hooks. If a check looks wrong, stop and ask.
 - Ask before changing an architecture rule or the data model in the README.
 
 ## Git conventions

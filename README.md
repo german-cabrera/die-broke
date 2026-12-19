@@ -38,6 +38,8 @@ Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book
 - **Dexie** (IndexedDB) for storage in the browser
 - **Zustand** for the what-if sandbox
 - **Vitest** for tests
+- **Oxlint** for linting, including the architecture import rules, and **Prettier** for formatting
+- **Husky**, **lint-staged** and **commitlint** for git hooks: staged files are formatted and linted, and commit messages are checked, on every commit
 
 Added later, when hosting: **Supabase** (Postgres, login, row-level security), **TanStack Query**, and **Cloudflare Pages**.
 
@@ -109,7 +111,8 @@ npm install
 npm run dev          # http://localhost:5173
 npm test             # unit tests (Vitest)
 npm run typecheck    # TypeScript, no build
-npm run lint         # Oxlint
+npm run lint         # Oxlint; fails on warnings too
+npm run format       # Prettier; format:check only reports
 npm run build        # production build in dist/
 ```
 
