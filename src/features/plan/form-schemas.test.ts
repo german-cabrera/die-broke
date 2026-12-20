@@ -244,7 +244,7 @@ describe('savings form', () => {
     incomeId: '',
     percent: '',
     employerPercent: '',
-    yearly: '',
+    monthly: '',
     startAge: '',
     untilRetirement: false,
     endAge: '',
@@ -274,12 +274,12 @@ describe('savings form', () => {
     expect(contributionFormSchema(95).parse(typed)).toMatchObject({ employerPercent: 0 })
   })
 
-  it('turns a fixed amount into a stored contribution, ignoring the other fields', () => {
+  it('turns a monthly amount into a stored yearly contribution, ignoring the other fields', () => {
     const typed = {
       ...blank,
       kind: 'fixed',
       percent: 'not read',
-      yearly: '6,500',
+      monthly: '500',
       startAge: '35',
       endAge: '50',
     } as const
@@ -287,7 +287,7 @@ describe('savings form', () => {
     expect(contributionFormSchema(95).parse(typed)).toEqual({
       accountId: 'k401',
       kind: 'fixed',
-      yearlyCents: 650_000,
+      yearlyCents: 600_000,
       startAge: 35,
       endAge: 50,
     })
@@ -307,18 +307,18 @@ describe('savings form', () => {
     const fixedAmount = contributionFormSchema(95).safeParse({
       ...blank,
       kind: 'fixed',
-      yearly: 'lots',
+      monthly: 'lots',
       startAge: '35',
       endAge: '50',
     })
-    expect(errorOn(fixedAmount, 'yearly')).toBe('Enter an amount like 4500 or 1,250.50')
+    expect(errorOn(fixedAmount, 'monthly')).toBe('Enter an amount like 4500 or 1,250.50')
   })
 
   it('stops a fixed amount at retirement when ticked', () => {
     const typed = {
       ...blank,
       kind: 'fixed',
-      yearly: '6,000',
+      monthly: '500',
       startAge: '35',
       untilRetirement: true,
     } as const
@@ -327,7 +327,7 @@ describe('savings form', () => {
   })
 
   it('keeps a fixed amount within the plan', () => {
-    const typed = { ...blank, kind: 'fixed', yearly: '100', startAge: '35', endAge: '99' } as const
+    const typed = { ...blank, kind: 'fixed', monthly: '100', startAge: '35', endAge: '99' } as const
 
     expect(errorOn(contributionFormSchema(95).safeParse(typed), 'endAge')).toBe(
       'Your plan ends at 95',
@@ -373,6 +373,23 @@ describe('savings form', () => {
     ).toMatchObject({ accountId: 'roth', kind: 'fixed', incomeId: '' })
   })
 
+  it('shows a yearly amount that does not split evenly to the nearest cent a month', () => {
+    const uneven = {
+      ...stampsFor('c3'),
+      accountId: 'k401',
+      kind: 'fixed',
+      yearlyCents: 650_050,
+      startAge: 35,
+      endAge: 50,
+    } as const
+
+    expect(
+      contributionFormValues(uneven, { accounts: [k401], incomes: [], ages: null }),
+    ).toMatchObject({
+      monthly: '541.71',
+    })
+  })
+
   it('round-trips saved savings of both kinds', () => {
     const context = { accounts: [k401], incomes: [salary], ages: null }
     const share = {
@@ -387,7 +404,7 @@ describe('savings form', () => {
       ...stampsFor('c2'),
       accountId: 'k401',
       kind: 'fixed',
-      yearlyCents: 650_050,
+      yearlyCents: 600_000,
       startAge: 35,
       endAge: 50,
     } as const
@@ -402,7 +419,7 @@ describe('savings form', () => {
     expect(contributionFormSchema(95).parse(contributionFormValues(fixedAmount, context))).toEqual({
       accountId: 'k401',
       kind: 'fixed',
-      yearlyCents: 650_050,
+      yearlyCents: 600_000,
       startAge: 35,
       endAge: 50,
     })

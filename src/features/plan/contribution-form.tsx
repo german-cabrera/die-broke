@@ -143,12 +143,12 @@ export function ContributionForm({
         ) : (
           <>
             <TextField
-              id={`${id}-yearly`}
-              label="Per year ($)"
+              id={`${id}-monthly`}
+              label="Per month ($)"
               inputMode="decimal"
-              placeholder="6,500"
-              error={errors.yearly?.message}
-              {...register('yearly')}
+              placeholder="500"
+              error={errors.monthly?.message}
+              {...register('monthly')}
             />
             <div className="grid grid-cols-2 gap-4">
               <TextField

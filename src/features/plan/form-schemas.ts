@@ -259,7 +259,7 @@ export function contributionFormSchema(planEndAge: number | null) {
         incomeId: z.string(),
         percent: z.string(),
         employerPercent: z.string(),
-        yearly: z.string(),
+        monthly: z.string(),
         startAge: z.string(),
         untilRetirement: z.boolean(),
         endAge: z.string(),
@@ -295,18 +295,20 @@ export function contributionFormSchema(planEndAge: number | null) {
             employerPercent,
           }
         }
-        const yearlyCents = parseField(dollarsField, form.yearly, 'yearly', ctx)
+        // A fixed amount is entered per month, the way it leaves a paycheck,
+        // and stored per year like every other amount.
+        const monthlyCents = parseField(dollarsField, form.monthly, 'monthly', ctx)
         const startAge = parseField(ageField, form.startAge, 'startAge', ctx)
         const endAge = parseEndAge(form, ctx)
         if (
           accountId === '' ||
-          yearlyCents === undefined ||
+          monthlyCents === undefined ||
           startAge === undefined ||
           endAge === undefined
         ) {
           return z.NEVER
         }
-        return { accountId, kind: 'fixed', yearlyCents, startAge, endAge }
+        return { accountId, kind: 'fixed', yearlyCents: monthlyCents * 12, startAge, endAge }
       })
       .pipe(contributionInputSchema)
       .refine((c) => c.kind !== 'fixed' || inPlan.check(c), inPlan.params)
@@ -334,7 +336,7 @@ export function contributionFormValues(
     incomeId: incomes[0]?.id ?? '',
     percent: '',
     employerPercent: '',
-    yearly: '',
+    monthly: '',
     startAge: ages ? String(ages.current) : '',
     untilRetirement: true,
     endAge: '',
@@ -352,7 +354,8 @@ export function contributionFormValues(
       ...blank,
       accountId: contribution.accountId,
       kind: 'fixed',
-      yearly: centsToInput(contribution.yearlyCents),
+      // Rounded to the cent, for yearly amounts that don't split evenly.
+      monthly: centsToInput(Math.round(contribution.yearlyCents / 12)),
       startAge: String(contribution.startAge),
       untilRetirement: contribution.endAge === null,
       endAge: contribution.endAge === null ? '' : String(contribution.endAge),

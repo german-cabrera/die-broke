@@ -45,7 +45,7 @@ export function PlanPage() {
   const savingsAccounts = accounts?.filter((account) => account.type !== 'home') ?? []
   const describeSavings = (contribution: Contribution) =>
     contribution.kind === 'fixed'
-      ? `${formatCents(contribution.yearlyCents)} a year, ${ages(contribution.startAge, contribution.endAge)}`
+      ? `${formatCents(Math.round(contribution.yearlyCents / 12))} a month, ${ages(contribution.startAge, contribution.endAge)}`
       : `${fractionToInput(contribution.percent)}% of ${nameOf(incomes, contribution.incomeId)}` +
         (contribution.employerPercent > 0
           ? `, employer adds ${fractionToInput(contribution.employerPercent)}%`
