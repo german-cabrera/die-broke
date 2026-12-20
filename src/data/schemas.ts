@@ -50,7 +50,16 @@ const profileFields = {
   taxRate: z.number().min(0).max(0.99),
 }
 export const profileInputSchema = z.object(profileFields)
-export const profileSchema = z.object({ ...baseFields, ...profileFields })
+export const profileSchema = z.object({
+  ...baseFields,
+  ...profileFields,
+  /**
+   * Where leftover take-home pay goes. Unset means the engine's default:
+   * the first cash account, then the first brokerage account. Set with
+   * setLeftoverAccount, not the profile form.
+   */
+  leftoverAccountId: z.string().min(1).optional(),
+})
 export type ProfileInput = z.infer<typeof profileInputSchema>
 export type Profile = z.infer<typeof profileSchema>
 
@@ -91,3 +100,33 @@ export const spendingSchema = z
   .refine(agesInOrder.check, agesInOrder.message)
 export type SpendingInput = z.infer<typeof spendingInputSchema>
 export type Spending = z.infer<typeof spendingSchema>
+
+// Contributions: money put into an account every year. Into a 401k it comes
+// out of pay before tax; into any other account, out of take-home pay.
+export const contributionKinds = ['percentOfIncome', 'fixed'] as const
+const percentOfIncomeFields = {
+  accountId: z.string().min(1),
+  kind: z.literal('percentOfIncome'),
+  /** Runs for as long as this income does. */
+  incomeId: z.string().min(1),
+  /** Your share of the income, as a fraction: 0.1 means 10%. */
+  percent: z.number().min(0).max(1),
+  /** What your employer adds on top, as a share of the same income. */
+  employerPercent: z.number().min(0).max(1),
+}
+const fixedFields = {
+  accountId: z.string().min(1),
+  kind: z.literal('fixed'),
+  yearlyCents: cents,
+  ...ageRange,
+}
+export const contributionInputSchema = z.discriminatedUnion('kind', [
+  z.object(percentOfIncomeFields),
+  z.object(fixedFields).refine(agesInOrder.check, agesInOrder.message),
+])
+export const contributionSchema = z.discriminatedUnion('kind', [
+  z.object({ ...baseFields, ...percentOfIncomeFields }),
+  z.object({ ...baseFields, ...fixedFields }).refine(agesInOrder.check, agesInOrder.message),
+])
+export type ContributionInput = z.infer<typeof contributionInputSchema>
+export type Contribution = z.infer<typeof contributionSchema>

@@ -3,17 +3,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { Plan } from '@/engine'
 
 import { listAccounts } from './accounts'
+import { listContributions } from './contributions'
 import { db } from './db'
 import { listExperiences } from './experiences'
 import { listIncomes } from './incomes'
 import { getProfile } from './profile'
-import type { Account, Experience, Income, Profile, Spending } from './schemas'
+import type { Account, Contribution, Experience, Income, Profile, Spending } from './schemas'
 import { listSpending } from './spending'
 
 /** Everything a plan is built from, read at one moment. */
 export interface PlanRecords {
   profile: Profile | null
   accounts: Account[]
+  contributions: Contribution[]
   incomes: Income[]
   spending: Spending[]
   experiences: Experience[]
@@ -23,10 +25,11 @@ export interface PlanRecords {
 export function loadPlanRecords(): Promise<PlanRecords> {
   return db.transaction(
     'r',
-    [db.profiles, db.accounts, db.incomes, db.spending, db.experiences],
+    [db.profiles, db.accounts, db.contributions, db.incomes, db.spending, db.experiences],
     async () => ({
       profile: (await getProfile()) ?? null,
       accounts: await listAccounts(),
+      contributions: await listContributions(),
       incomes: await listIncomes(),
       spending: await listSpending(),
       experiences: await listExperiences(),
@@ -74,10 +77,26 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
       balanceCents,
       expectedReturn,
     })),
-    // Contributions and the leftover account arrive with the next storage
-    // change; until then the engine picks the leftover account itself.
-    contributions: [],
-    leftoverAccountId: null,
+    contributions: records.contributions.map((c) =>
+      c.kind === 'fixed'
+        ? {
+            id: c.id,
+            accountId: c.accountId,
+            kind: c.kind,
+            yearlyCents: c.yearlyCents,
+            startAge: c.startAge,
+            endAge: c.endAge,
+          }
+        : {
+            id: c.id,
+            accountId: c.accountId,
+            kind: c.kind,
+            incomeId: c.incomeId,
+            percent: c.percent,
+            employerPercent: c.employerPercent,
+          },
+    ),
+    leftoverAccountId: profile.leftoverAccountId ?? null,
     incomes: records.incomes.map(yearly),
     spending: records.spending.map(yearly),
     experiences: records.experiences.flatMap((e) =>

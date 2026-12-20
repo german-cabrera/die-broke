@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { Dexie } from 'dexie'
 import { expect, it } from 'vitest'
 
-it('upgrades a version 1 database without losing experiences', async () => {
+it('upgrades a version 1 database to the current version without losing experiences', async () => {
   // A browser that last ran milestone 1: only the experiences table.
   const v1 = new Dexie('die-broke')
   v1.version(1).stores({ experiences: 'id, userId' })
@@ -23,7 +23,8 @@ it('upgrades a version 1 database without losing experiences', async () => {
   const { db } = await import('./db')
   await db.open()
 
-  expect(db.verno).toBe(2)
+  expect(db.verno).toBe(3)
   expect(await db.experiences.toArray()).toEqual([experience])
   expect(await db.accounts.count()).toBe(0)
+  expect(await db.contributions.count()).toBe(0)
 })
