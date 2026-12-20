@@ -96,11 +96,6 @@ export interface Plan {
   taxRate: number
   accounts: Account[]
   contributions: Contribution[]
-  /**
-   * Where each year's leftover take-home pay goes. null picks a default:
-   * see leftoverAccount() in projection.ts.
-   */
-  leftoverAccountId: string | null
   incomes: Income[]
   /**
    * Other costs: things outside what you live on, like college or a car,

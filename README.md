@@ -84,7 +84,7 @@ src/
 
 The Zod schemas in `src/data/schemas.ts` define every record, and every write is checked against them. Each record also has `id`, `userId`, `createdAt` and `updatedAt`.
 
-- **profile** (one per user): birth date, end age, floor, target ending balance, tax rate, and the account leftover money goes to (unset means checking, then brokerage). The age your high-energy years end arrives with milestone 4.
+- **profile** (one per user): birth date, end age, floor, target ending balance, tax rate. The age your high-energy years end arrives with milestone 4.
 - **accounts:** name, type (cash, brokerage, 401k, Roth, home), balance, expected return
 - **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount with a start and end age
 - **income:** name, yearly amount before tax, start age, end age (salary, Social Security, pension)

@@ -100,7 +100,6 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
             employerPercent: c.employerPercent,
           },
     ),
-    leftoverAccountId: profile.leftoverAccountId ?? null,
     incomes: records.incomes.map(yearly),
     spending: records.spending.map(yearly),
     experiences: records.experiences.flatMap((e) =>

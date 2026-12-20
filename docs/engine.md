@@ -89,7 +89,7 @@ Tests in `projection.test.ts` run both examples, so this document and the code c
 
 - **Account types and how they're taxed:** cash and brokerage money is already taxed; 401k (or traditional IRA) money is pre-tax, taxed when it comes out; Roth money is never taxed again. Each row reports end balances grouped this way (`endByTaxCents`), so you can see how much of your portfolio is pre-tax.
 - **Your home is left out.** You can't spend it without selling it, so it's never counted or withdrawn.
-- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's the one you choose; without a choice it's your first cash account, then your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
+- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's your first cash account, otherwise your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
 - **The average return** (`expectedReturn`, shown next to spendable) weights each account's return by its starting balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
 
 ## Assumptions, and why

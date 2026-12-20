@@ -120,17 +120,10 @@ describe('buildPlan', () => {
           endAge: 45,
         },
       ],
-      leftoverAccountId: null,
       incomes: [{ id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: 55 }],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
       experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],
     })
-  })
-
-  it('passes on the chosen leftover account', () => {
-    const plan = buildPlan({ ...records, profile: { ...profile, leftoverAccountId: 'a1' } }, today)
-
-    expect(plan?.leftoverAccountId).toBe('a1')
   })
 
   it('is null without a profile', () => {

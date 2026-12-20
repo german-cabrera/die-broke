@@ -286,17 +286,6 @@ describe('accounts', () => {
 })
 
 describe('leftover money', () => {
-  it('goes to the chosen account', () => {
-    const savings = cash(0)
-    const brokerage = account('taxable', 0)
-
-    expect(
-      leftoverAccount(
-        makePlan({ accounts: [savings, brokerage], leftoverAccountId: brokerage.id }),
-      ),
-    ).toBe(brokerage)
-  })
-
   it('defaults to the first cash account, then the first brokerage account', () => {
     const savings = cash(0)
     const brokerage = account('taxable', 0)
@@ -306,13 +295,11 @@ describe('leftover money', () => {
     expect(leftoverAccount(makePlan({ accounts: [k401, brokerage] }))).toBe(brokerage)
   })
 
-  it('ignores a chosen home and falls back to the default', () => {
+  it('is never the home', () => {
     const home = account('home', 0)
-    const savings = cash(0)
 
-    expect(
-      leftoverAccount(makePlan({ accounts: [home, savings], leftoverAccountId: home.id })),
-    ).toBe(savings)
+    expect(leftoverAccount(makePlan({ accounts: [home, cash(0)] })).type).toBe('cash')
+    expect(leftoverAccount(makePlan({ accounts: [home] })).id).toBe(UNASSIGNED_CASH_ID)
   })
 
   it('goes to an added cash account at 0% when there is nowhere else', () => {

@@ -6,7 +6,7 @@ import { listContributions, saveContribution } from './contributions'
 import { db, LOCAL_USER_ID } from './db'
 import { listExperiences, saveExperience } from './experiences'
 import { deleteIncome, listIncomes, saveIncome } from './incomes'
-import { getProfile, saveProfile, setLeftoverAccount } from './profile'
+import { getProfile, saveProfile } from './profile'
 import type { AccountInput, ProfileInput } from './schemas'
 import { listSpending, saveSpending } from './spending'
 
@@ -197,42 +197,5 @@ describe('contributions', () => {
 
     expect((await listContributions()).map((c) => c.kind)).toEqual(['fixed'])
     expect(await listIncomes()).toEqual([])
-  })
-})
-
-describe('leftover account', () => {
-  it('is set and cleared on the profile', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-
-    await setLeftoverAccount(savings)
-    expect((await getProfile())?.leftoverAccountId).toBe(savings)
-
-    await setLeftoverAccount(null)
-    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
-  })
-
-  it('survives saving the profile form', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-    await setLeftoverAccount(savings)
-    await saveProfile({ ...profile, endAge: 90 })
-
-    expect(await getProfile()).toMatchObject({ endAge: 90, leftoverAccountId: savings })
-  })
-
-  it('is cleared when its account is deleted', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-    await setLeftoverAccount(savings)
-    await deleteAccount(savings)
-
-    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
-  })
-
-  it('needs a profile and an existing account', async () => {
-    await expect(setLeftoverAccount(null)).rejects.toThrow('Save About you first')
-    await saveProfile(profile)
-    await expect(setLeftoverAccount(crypto.randomUUID())).rejects.toThrow('No account with id')
   })
 })

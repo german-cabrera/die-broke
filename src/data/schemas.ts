@@ -50,16 +50,7 @@ const profileFields = {
   taxRate: z.number().min(0).max(0.99),
 }
 export const profileInputSchema = z.object(profileFields)
-export const profileSchema = z.object({
-  ...baseFields,
-  ...profileFields,
-  /**
-   * Where leftover take-home pay goes. Unset means the engine's default:
-   * the first cash account, then the first brokerage account. Set with
-   * setLeftoverAccount, not the profile form.
-   */
-  leftoverAccountId: z.string().min(1).optional(),
-})
+export const profileSchema = z.object({ ...baseFields, ...profileFields })
 export type ProfileInput = z.infer<typeof profileInputSchema>
 export type Profile = z.infer<typeof profileSchema>
 

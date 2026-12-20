@@ -43,14 +43,14 @@ function countedAccounts(plan: Plan): CountedAccount[] {
 }
 
 /**
- * Where leftover take-home pay goes: the chosen account if it's counted,
- * otherwise the first cash account, otherwise the first brokerage account.
- * With none of those, the engine adds an empty cash account earning 0%.
+ * Where a surplus goes, such as Social Security beyond what you spend, and
+ * where a shortfall no account can cover shows: the first cash account,
+ * otherwise the first brokerage account. With neither, the engine adds an
+ * empty cash account earning 0%.
  */
 export function leftoverAccount(plan: Plan): CountedAccount {
   const counted = countedAccounts(plan)
   return (
-    counted.find((a) => a.id === plan.leftoverAccountId) ??
     counted.find((a) => a.type === 'cash') ??
     counted.find((a) => a.type === 'taxable') ?? {
       id: UNASSIGNED_CASH_ID,

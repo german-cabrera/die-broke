@@ -13,7 +13,6 @@ import {
   useSpending,
   type Contribution,
 } from '@/data'
-import { leftoverAccount, UNASSIGNED_CASH_ID } from '@/engine'
 import { formatCents } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -21,7 +20,6 @@ import { AccountForm } from './account-form'
 import { ContributionForm } from './contribution-form'
 import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
-import { LeftoverAccountSelect } from './leftover-account-select'
 import { ProfileForm } from './profile-form'
 import { ProjectionCard } from './projection-card'
 import { SpendingForm } from './spending-form'
@@ -42,10 +40,6 @@ export function PlanPage() {
   const nameOf = (items: { id: string; name: string }[] | undefined, id: string) =>
     items?.find((item) => item.id === id)?.name ?? 'Deleted'
   const savingsAccounts = accounts?.filter((account) => account.type !== 'home') ?? []
-  const leftoverChoices = savingsAccounts.filter(
-    (account) => account.type === 'cash' || account.type === 'taxable',
-  )
-  const automatic = plan ? leftoverAccount({ ...plan, leftoverAccountId: null }) : null
   const describeSavings = (contribution: Contribution) =>
     contribution.kind === 'fixed'
       ? `${formatCents(contribution.yearlyCents)} a year, ${ages(contribution.startAge, contribution.endAge)}`
@@ -106,19 +100,6 @@ export function PlanPage() {
           />
         )}
         onDelete={deleteContribution}
-        footer={
-          profile && automatic ? (
-            <LeftoverAccountSelect
-              accounts={leftoverChoices}
-              chosenId={profile.leftoverAccountId}
-              automaticName={
-                automatic.id === UNASSIGNED_CASH_ID
-                  ? 'a new cash account'
-                  : nameOf(accounts, automatic.id)
-              }
-            />
-          ) : null
-        }
       />
       <RecordList
         title="Spending"
