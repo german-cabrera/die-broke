@@ -70,8 +70,9 @@ src/
 `src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out. The full model, with formulas, a worked example and its limitations, is in **[docs/engine.md](docs/engine.md)**.
 
 - **Accounts:** each account is tracked separately and grows at its own return. Your home isn't counted. Balances are also reported as pre-tax (401k), Roth and taxable.
-- **Contributions:** a share of an income (a 401k with an employer match, say) or a fixed yearly amount. 401k contributions come out of pay before tax; the rest come out of take-home pay. Retiring is simply your salary ending, and its contributions with it.
-- **Cash flow:** take-home pay left after contributions, spending and experiences goes to your leftover account (checking by default). A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then Roth.
+- **Savings first:** you say what you save into each account, as a share of an income (a 401k with an employer match, say) or a fixed amount. 401k savings come out of pay before tax; the rest come out of take-home pay. Whatever take-home pay is left is what you live on, so you never list your expenses.
+- **Retirement:** at your retirement age, salaries and savings set to end then stop, and you live on your retirement spending: by default, what you lived on just before.
+- **Cash flow:** other costs and experiences are paid on top of what you live on, out of your accounts. A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then Roth. A surplus, such as Social Security beyond what you spend, goes to your leftover account (checking by default).
 - **Timing:** year by year from your current age to your end age. Returns are earned on each account's start-of-year balance plus half the year's flows, and a negative balance earns nothing.
 - **Taxes:** one flat effective rate, on income after pre-tax contributions and on 401k withdrawals.
 - **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the floor, and the ending balance.
