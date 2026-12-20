@@ -126,6 +126,8 @@ export interface YearRow {
   employerContributionsCents: number
   /** Tax on income after pre-tax contributions, plus tax on 401k withdrawals. */
   taxesCents: number
+  /** The part of taxesCents that's on income: what a paycheck shows. */
+  incomeTaxCents: number
   /**
    * What you live on. While working, the take-home pay left after your
    * savings; once retired, your retirement spending.

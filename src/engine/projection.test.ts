@@ -138,6 +138,7 @@ describe('runProjection', () => {
 
     expect(runProjection(plan).rows[0]).toMatchObject({
       taxesCents: 1_980_000,
+      incomeTaxCents: 1_980_000,
       livingCents: 5_820_000,
       leftoverCents: -800_000,
       withdrawalsCents: 800_000,
@@ -167,6 +168,7 @@ describe('runProjection', () => {
       preTaxContributionsCents: 900_000,
       employerContributionsCents: 360_000,
       taxesCents: 1_782_000,
+      incomeTaxCents: 1_782_000,
       livingCents: 5_118_000,
       leftoverCents: -800_000,
       endCents: 27_951_500,
@@ -545,7 +547,9 @@ describe('withdrawals', () => {
     expect(row).toMatchObject({
       leftoverCents: -1_000_000,
       withdrawalsCents: 1_233_333,
+      // All of it is tax on the 401k withdrawal; there's no income.
       taxesCents: 233_333,
+      incomeTaxCents: 0,
       endCents: 1_066_667,
     })
     expect(row.accountEndCents).toEqual({
