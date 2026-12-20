@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 2 of 7 done. The app runs locally and saves experiences in your browser, and the projection engine is built and tested. Next up: forms and the net-worth chart. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (profile, accounts, income and spending) and your experiences, all saved in your browser, and the projection engine is built and tested. Next up: the net-worth chart. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -49,9 +49,11 @@ The app runs locally first: everything runs in the browser and data stays on you
 
 ```
 src/
-  engine/   projection math: pure TypeScript, no React or storage imports
-  data/     all storage code; screens use only the hooks exported here
-  ...       screens and components
+  engine/      projection math: pure TypeScript, no React or storage imports
+  data/        all storage code; screens use only the hooks exported here
+  features/    screens, one folder per area (plan, experiences)
+  components/  shared UI; components/ui holds the shadcn/ui components
+  lib/         small helpers: money, percents, form field parsing
 ```
 
 ### Rules
