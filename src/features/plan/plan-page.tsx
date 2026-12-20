@@ -16,13 +16,14 @@ import {
   type Contribution,
 } from '@/data'
 import { runProjection } from '@/engine'
-import { formatCents, formatDollars } from '@/lib/money'
+import { formatCents } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
 import { AccountForm } from './account-form'
 import { ContributionForm } from './contribution-form'
 import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
+import { PaycheckBreakdown } from './paycheck-breakdown'
 import { ProfileForm } from './profile-form'
 import { ProjectionCard } from './projection-card'
 import { stopsAtRetirement } from './retirement'
@@ -96,6 +97,11 @@ export function PlanPage() {
           <IncomeForm income={income} ages={planAges} onDone={close} />
         )}
         onDelete={deleteIncome}
+        footer={
+          plan && working && projection.rows[0].incomeCents > 0 ? (
+            <PaycheckBreakdown row={projection.rows[0]} taxRate={plan.taxRate} />
+          ) : null
+        }
       />
       <RecordList
         title="Savings"
@@ -117,17 +123,6 @@ export function PlanPage() {
           />
         )}
         onDelete={deleteContribution}
-        footer={
-          livingNowCents !== null && projection?.rows[0].incomeCents ? (
-            <p className="text-sm text-muted-foreground">
-              After tax and savings, that leaves about{' '}
-              <span className="font-medium text-foreground">
-                {formatDollars(Math.round(livingNowCents / 12))} a month
-              </span>{' '}
-              to live on.
-            </p>
-          ) : null
-        }
       />
       {profile !== undefined && (
         <RetirementCard
