@@ -5,6 +5,7 @@
 export { deleteAccount, saveAccount, useAccounts } from './accounts'
 export { deleteExperience, saveExperience, useExperiences } from './experiences'
 export { deleteIncome, saveIncome, useIncomes } from './incomes'
+export { ageOn, usePlan } from './plan'
 export { saveProfile, useProfile } from './profile'
 export { deleteSpending, saveSpending, useSpending } from './spending'
 export { accountTypes, spendingKinds } from './schemas'
