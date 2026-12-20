@@ -1,0 +1,93 @@
+import { z } from 'zod'
+
+// The single source of record types: each type below comes from its
+// schema, and every write is checked against the input schema first.
+
+const name = z.string().trim().min(1, 'Required')
+const cents = z.number().int().nonnegative()
+const age = z.number().int().min(0).max(120)
+
+const ageRange = { startAge: age, endAge: age }
+const agesInOrder = {
+  check: (value: { startAge: number; endAge: number }) => value.startAge <= value.endAge,
+  message: { message: 'Start age must be at or before end age', path: ['endAge'] },
+}
+
+/** Fields the data layer adds to every record (see README, "Architecture rules"). */
+const baseFields = {
+  /** App-generated UUID, so records keep their id when moved to Supabase. */
+  id: z.uuid(),
+  /** LOCAL_USER_ID until there are user accounts. */
+  userId: z.string().min(1),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+}
+
+// Experiences. The README's other fields (bucket, recurrence, intensity,
+// people, priority, status, rating) arrive with milestone 4.
+const experienceFields = {
+  title: name,
+  costCents: cents,
+  /** The age you'd like to do it at, if you've picked one. */
+  targetAge: age.nullable(),
+}
+export const experienceInputSchema = z.object(experienceFields)
+export const experienceSchema = z.object({ ...baseFields, ...experienceFields })
+export type ExperienceInput = z.infer<typeof experienceInputSchema>
+export type Experience = z.infer<typeof experienceSchema>
+
+// Profile: one per user, holding the plan-wide settings.
+const profileFields = {
+  /** YYYY-MM-DD. */
+  birthDate: z.iso.date(),
+  /** The last age to plan for. */
+  endAge: age,
+  /** The portfolio should never end a year below this. */
+  floorCents: cents,
+  /** What you want left at endAge; 0 means die with zero. */
+  targetEndingCents: cents,
+  /** Flat effective tax rate on income, as a fraction: 0.22 means 22%. */
+  taxRate: z.number().min(0).max(0.99),
+}
+export const profileInputSchema = z.object(profileFields)
+export const profileSchema = z.object({ ...baseFields, ...profileFields })
+export type ProfileInput = z.infer<typeof profileInputSchema>
+export type Profile = z.infer<typeof profileSchema>
+
+// Accounts.
+export const accountTypes = ['cash', 'taxable', '401k', 'roth', 'home'] as const
+const accountFields = {
+  name,
+  type: z.enum(accountTypes),
+  balanceCents: cents,
+  /** Expected yearly return after inflation, as a fraction: 0.05 means 5%. */
+  expectedReturn: z.number().min(-0.5).max(0.5),
+}
+export const accountInputSchema = z.object(accountFields)
+export const accountSchema = z.object({ ...baseFields, ...accountFields })
+export type AccountInput = z.infer<typeof accountInputSchema>
+export type Account = z.infer<typeof accountSchema>
+
+// Income, before tax, every year from startAge through endAge.
+const incomeFields = { name, yearlyCents: cents, ...ageRange }
+export const incomeInputSchema = z
+  .object(incomeFields)
+  .refine(agesInOrder.check, agesInOrder.message)
+export const incomeSchema = z
+  .object({ ...baseFields, ...incomeFields })
+  .refine(agesInOrder.check, agesInOrder.message)
+export type IncomeInput = z.infer<typeof incomeInputSchema>
+export type Income = z.infer<typeof incomeSchema>
+
+// Spending, every year from startAge through endAge. Survival is what you
+// need to live; lifestyle is everything above that.
+export const spendingKinds = ['survival', 'lifestyle'] as const
+const spendingFields = { name, kind: z.enum(spendingKinds), yearlyCents: cents, ...ageRange }
+export const spendingInputSchema = z
+  .object(spendingFields)
+  .refine(agesInOrder.check, agesInOrder.message)
+export const spendingSchema = z
+  .object({ ...baseFields, ...spendingFields })
+  .refine(agesInOrder.check, agesInOrder.message)
+export type SpendingInput = z.infer<typeof spendingInputSchema>
+export type Spending = z.infer<typeof spendingSchema>
