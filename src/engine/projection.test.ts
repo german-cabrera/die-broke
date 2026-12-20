@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { poolAccounts, runProjection } from './projection'
-import { amount, cash, makePlan } from './test/plan'
+import { averageReturn, leftoverAccount, runProjection, UNASSIGNED_CASH_ID } from './projection'
+import { account, amount, cash, fixed, makePlan, percentOf } from './test/plan'
 
 describe('runProjection', () => {
   it('compounds a balance with no money in or out', () => {
@@ -64,12 +64,22 @@ describe('runProjection', () => {
     ])
   })
 
-  it('keeps every row balanced and chained to the next', () => {
+  it('keeps every row balanced, chained, and split correctly across accounts', () => {
+    const salary = amount(9_000_000, 30, 50)
+    const k401 = account('401k', 10_000_000, 0.05)
+    const roth = account('roth', 3_000_000, 0.06)
     const plan = makePlan({
       endAge: 60,
       taxRate: 0.22,
-      accounts: [cash(25_000_000, 0.05)],
-      incomes: [amount(9_000_000, 30, 50)],
+      accounts: [
+        cash(2_000_000, 0.01),
+        account('taxable', 25_000_000, 0.05),
+        k401,
+        roth,
+        account('home', 50_000_000, 0.03),
+      ],
+      contributions: [percentOf(salary, k401, 0.1, 0.05), fixed(roth, 650_000, 30, 50)],
+      incomes: [salary],
       spending: [amount(4_500_000, 30, 60)],
       experiences: [amount(800_000, 35), amount(300_000, 40, 45)],
     })
@@ -80,13 +90,24 @@ describe('runProjection', () => {
 
     rows.forEach((r, i) => {
       const flows =
-        r.incomeCents - r.taxesCents - r.spendingCents - r.experiencesCents - r.extraSpendingCents
+        r.incomeCents +
+        r.employerContributionsCents -
+        r.taxesCents -
+        r.spendingCents -
+        r.experiencesCents -
+        r.extraSpendingCents
       expect(r.endCents).toBe(r.startCents + r.growthCents + flows)
       if (i > 0) expect(r.startCents).toBe(rows[i - 1].endCents)
+      const byAccount = Object.values(r.accountEndCents).reduce((a, b) => a + b, 0)
+      const byTax = r.endByTaxCents.preTax + r.endByTaxCents.roth + r.endByTaxCents.taxable
+      expect(byAccount).toBe(r.endCents)
+      expect(byTax).toBe(r.endCents)
       expect(Number.isInteger(r.endCents)).toBe(true)
     })
     expect(rows[0].extraSpendingCents).toBe(150_000)
     expect(rows[1].extraSpendingCents).toBe(100_000)
+    // Retired from 51: the shortfall is withdrawn, so withdrawals appear.
+    expect(rows[21].withdrawalsCents).toBeGreaterThan(0)
   })
 
   it('matches the worked example in docs/engine.md', () => {
@@ -94,7 +115,7 @@ describe('runProjection', () => {
       startAge: 35,
       endAge: 35,
       taxRate: 0.22,
-      accounts: [cash(25_000_000, 0.05)],
+      accounts: [account('taxable', 25_000_000, 0.05)],
       incomes: [amount(9_000_000, 35)],
       spending: [amount(4_500_000, 35)],
       experiences: [amount(800_000, 35)],
@@ -105,6 +126,32 @@ describe('runProjection', () => {
       growthCents: 1_293_000,
       endCents: 28_013_000,
     })
+  })
+
+  it('matches the 401k worked example in docs/engine.md', () => {
+    const salary = amount(9_000_000, 35)
+    const brokerage = account('taxable', 25_000_000, 0.05)
+    const k401 = account('401k', 0, 0.05)
+    const plan = makePlan({
+      startAge: 35,
+      endAge: 35,
+      taxRate: 0.22,
+      accounts: [brokerage, k401],
+      contributions: [percentOf(salary, k401, 0.1, 0.04)],
+      incomes: [salary],
+      spending: [amount(4_500_000, 35)],
+      experiences: [amount(800_000, 35)],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row).toMatchObject({
+      preTaxContributionsCents: 900_000,
+      employerContributionsCents: 360_000,
+      taxesCents: 1_782_000,
+      leftoverCents: 1_018_000,
+      endCents: 28_584_950,
+    })
+    expect(row.accountEndCents).toEqual({ [brokerage.id]: 27_293_450, [k401.id]: 1_291_500 })
   })
 
   it('rejects an end age before the start age', () => {
@@ -154,38 +201,239 @@ describe('projection summary', () => {
   })
 })
 
-describe('poolAccounts', () => {
-  it('leaves out the home and counts 401k money after tax', () => {
-    const plan = makePlan({
-      taxRate: 0.25,
-      accounts: [
-        { id: 'home', type: 'home', balanceCents: 50_000_000, expectedReturn: 0.03 },
-        { id: '401k', type: '401k', balanceCents: 10_000_000, expectedReturn: 0.05 },
-        { id: 'roth', type: 'roth', balanceCents: 5_000_000, expectedReturn: 0.05 },
-      ],
-    })
+describe('accounts', () => {
+  it('grows each account at its own return', () => {
+    const savings = cash(1_000_000, 0)
+    const brokerage = account('taxable', 10_000_000, 0.05)
+    const { rows } = runProjection(makePlan({ endAge: 30, accounts: [savings, brokerage] }))
 
-    expect(poolAccounts(plan).balanceCents).toBe(12_500_000)
+    expect(rows[0].accountEndCents).toEqual({
+      [savings.id]: 1_000_000,
+      [brokerage.id]: 10_500_000,
+    })
+    expect(rows[0].endCents).toBe(11_500_000)
   })
 
-  it('weights each return by after-tax balance', () => {
+  it('leaves out the home: never counted, never withdrawn', () => {
+    const home = account('home', 50_000_000, 0.03)
+    const savings = cash(100_000)
+    const plan = makePlan({
+      endAge: 30,
+      accounts: [home, savings],
+      spending: [amount(300_000, 30)],
+    })
+    const { rows } = runProjection(plan)
+
+    expect(rows[0].accountEndCents).toEqual({ [savings.id]: -200_000 })
+    expect(rows[0].endCents).toBe(-200_000)
+  })
+
+  it('groups balances by how they are taxed', () => {
+    const plan = makePlan({
+      endAge: 30,
+      accounts: [cash(100), account('taxable', 200), account('401k', 400), account('roth', 800)],
+    })
+
+    expect(runProjection(plan).rows[0].endByTaxCents).toEqual({
+      preTax: 400,
+      roth: 800,
+      taxable: 300,
+    })
+  })
+})
+
+describe('leftover money', () => {
+  it('goes to the chosen account', () => {
+    const savings = cash(0)
+    const brokerage = account('taxable', 0)
+
+    expect(
+      leftoverAccount(
+        makePlan({ accounts: [savings, brokerage], leftoverAccountId: brokerage.id }),
+      ),
+    ).toBe(brokerage)
+  })
+
+  it('defaults to the first cash account, then the first brokerage account', () => {
+    const savings = cash(0)
+    const brokerage = account('taxable', 0)
+    const k401 = account('401k', 0)
+
+    expect(leftoverAccount(makePlan({ accounts: [k401, brokerage, savings] }))).toBe(savings)
+    expect(leftoverAccount(makePlan({ accounts: [k401, brokerage] }))).toBe(brokerage)
+  })
+
+  it('ignores a chosen home and falls back to the default', () => {
+    const home = account('home', 0)
+    const savings = cash(0)
+
+    expect(
+      leftoverAccount(makePlan({ accounts: [home, savings], leftoverAccountId: home.id })),
+    ).toBe(savings)
+  })
+
+  it('goes to an added cash account at 0% when there is nowhere else', () => {
+    const plan = makePlan({
+      endAge: 30,
+      accounts: [account('401k', 0, 0.05)],
+      incomes: [amount(1_000_000, 30)],
+    })
+    const { rows } = runProjection(plan)
+
+    expect(rows[0].accountEndCents[UNASSIGNED_CASH_ID]).toBe(1_000_000)
+  })
+})
+
+describe('contributions', () => {
+  it('takes 401k contributions before tax, with the employer match on top', () => {
+    // $100,000 salary, 10% to the 401k plus a 4% match, taxed at 20%:
+    // tax is 20% of $90,000, and the leftover $72,000 goes to cash.
+    const salary = amount(10_000_000, 30)
+    const k401 = account('401k', 0)
+    const savings = cash(0)
+    const plan = makePlan({
+      endAge: 30,
+      taxRate: 0.2,
+      accounts: [k401, savings],
+      contributions: [percentOf(salary, k401, 0.1, 0.04)],
+      incomes: [salary],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row).toMatchObject({
+      preTaxContributionsCents: 1_000_000,
+      employerContributionsCents: 400_000,
+      taxesCents: 1_800_000,
+      leftoverCents: 7_200_000,
+      endCents: 8_600_000,
+    })
+    expect(row.accountEndCents).toEqual({ [k401.id]: 1_400_000, [savings.id]: 7_200_000 })
+  })
+
+  it('takes contributions to other accounts out of take-home pay', () => {
+    const roth = account('roth', 0)
+    const savings = cash(0)
+    const plan = makePlan({
+      endAge: 30,
+      taxRate: 0.2,
+      accounts: [roth, savings],
+      contributions: [fixed(roth, 600_000, 30)],
+      incomes: [amount(5_000_000, 30)],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row).toMatchObject({
+      postTaxContributionsCents: 600_000,
+      taxesCents: 1_000_000,
+      leftoverCents: 3_400_000,
+    })
+    expect(row.accountEndCents).toEqual({ [roth.id]: 600_000, [savings.id]: 3_400_000 })
+  })
+
+  it('stops a percent contribution when its income ends, and a fixed one after its ages', () => {
+    const salary = amount(1_000_000, 30)
+    const k401 = account('401k', 0)
+    const roth = account('roth', 0)
+    const plan = makePlan({
+      endAge: 31,
+      accounts: [k401, roth],
+      contributions: [percentOf(salary, k401, 0.1), fixed(roth, 50_000, 31)],
+      incomes: [salary],
+    })
+    const { rows } = runProjection(plan)
+
+    expect(rows.map((r) => [r.preTaxContributionsCents, r.postTaxContributionsCents])).toEqual([
+      [100_000, 0],
+      [0, 50_000],
+    ])
+  })
+
+  it('ignores contributions into a home or a missing account', () => {
+    const home = account('home', 0)
+    const plan = makePlan({
+      endAge: 30,
+      accounts: [home],
+      contributions: [
+        fixed(home, 100_000, 30),
+        { ...fixed(home, 100_000, 30), accountId: 'missing' },
+      ],
+      incomes: [amount(1_000_000, 30)],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row.postTaxContributionsCents).toBe(0)
+    expect(row.leftoverCents).toBe(1_000_000)
+  })
+})
+
+describe('withdrawals', () => {
+  it('covers a shortfall from cash, then brokerage, then 401k (taxed), keeping Roth for last', () => {
+    // $10,000 short at a 25% rate: $1,000 from cash and $2,000 from the
+    // brokerage leave $7,000, which takes $9,333.33 of 401k money to net.
+    const roth = account('roth', 1_000_000)
+    const k401 = account('401k', 1_000_000)
+    const brokerage = account('taxable', 200_000)
+    const savings = cash(100_000)
+    const plan = makePlan({
+      endAge: 30,
+      taxRate: 0.25,
+      accounts: [roth, k401, brokerage, savings],
+      spending: [amount(1_000_000, 30)],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row).toMatchObject({
+      leftoverCents: -1_000_000,
+      withdrawalsCents: 1_233_333,
+      taxesCents: 233_333,
+      endCents: 1_066_667,
+    })
+    expect(row.accountEndCents).toEqual({
+      [roth.id]: 1_000_000,
+      [k401.id]: 66_667,
+      [brokerage.id]: 0,
+      [savings.id]: 0,
+    })
+  })
+
+  it('takes the leftover account below zero when nothing else can cover it', () => {
+    // The whole $4,000 401k nets $3,000 after 25% tax; the other $3,000
+    // of the $6,000 shortfall is left owing in the added cash account.
+    const plan = makePlan({
+      endAge: 30,
+      taxRate: 0.25,
+      accounts: [account('401k', 400_000)],
+      spending: [amount(600_000, 30)],
+    })
+    const { rows, summary } = runProjection(plan)
+
+    expect(rows[0]).toMatchObject({ withdrawalsCents: 700_000, taxesCents: 100_000 })
+    expect(rows[0].accountEndCents[UNASSIGNED_CASH_ID]).toBe(-300_000)
+    expect(summary.depletionAge).toBe(30)
+  })
+})
+
+describe('averageReturn', () => {
+  it('weights each return by balance, leaving out the home', () => {
     const plan = makePlan({
       accounts: [
         cash(10_000_000, 0),
-        { ...cash(30_000_000), type: 'taxable', expectedReturn: 0.08 },
+        account('401k', 30_000_000, 0.08),
+        account('home', 90_000_000, 0.5),
       ],
     })
 
-    expect(poolAccounts(plan).expectedReturn).toBeCloseTo(0.06, 10)
+    expect(averageReturn(plan)).toBeCloseTo(0.06, 10)
   })
 
   it('averages the returns when every balance is zero', () => {
-    expect(
-      poolAccounts(makePlan({ accounts: [cash(0, 0.04), cash(0, 0.06)] })).expectedReturn,
-    ).toBeCloseTo(0.05, 10)
+    expect(averageReturn(makePlan({ accounts: [cash(0, 0.04), cash(0, 0.06)] }))).toBeCloseTo(
+      0.05,
+      10,
+    )
   })
 
-  it('has no balance and no return without accounts', () => {
-    expect(poolAccounts(makePlan())).toEqual({ balanceCents: 0, expectedReturn: 0 })
+  it('is zero without accounts', () => {
+    expect(averageReturn(makePlan())).toBe(0)
   })
 })

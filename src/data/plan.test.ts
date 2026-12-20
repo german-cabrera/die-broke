@@ -80,6 +80,8 @@ describe('buildPlan', () => {
       targetEndingCents: 0,
       taxRate: 0.22,
       accounts: [{ id: 'a1', type: '401k', balanceCents: 20_000_000, expectedReturn: 0.05 }],
+      contributions: [],
+      leftoverAccountId: null,
       incomes: [{ id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: 55 }],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
       experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],

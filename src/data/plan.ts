@@ -74,6 +74,10 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
       balanceCents,
       expectedReturn,
     })),
+    // Contributions and the leftover account arrive with the next storage
+    // change; until then the engine picks the leftover account itself.
+    contributions: [],
+    leftoverAccountId: null,
     incomes: records.incomes.map(yearly),
     spending: records.spending.map(yearly),
     experiences: records.experiences.flatMap((e) =>

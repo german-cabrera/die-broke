@@ -9,13 +9,20 @@ function row(age: number, endCents: number): YearRow {
   return {
     age,
     startCents: 0,
-    growthCents: 0,
     incomeCents: 0,
+    preTaxContributionsCents: 0,
+    postTaxContributionsCents: 0,
+    employerContributionsCents: 0,
     taxesCents: 0,
     spendingCents: 0,
     experiencesCents: 0,
     extraSpendingCents: 0,
+    leftoverCents: 0,
+    withdrawalsCents: 0,
+    growthCents: 0,
     endCents,
+    accountEndCents: {},
+    endByTaxCents: { preTax: 0, roth: 0, taxable: endCents },
   }
 }
 
