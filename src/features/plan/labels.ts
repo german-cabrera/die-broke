@@ -12,7 +12,7 @@ export const accountTypeLabels: Record<Account['type'], string> = {
 export const accountTypeHints: Record<Account['type'], string> = {
   cash: 'Checking, savings and money market accounts.',
   taxable: 'Investments with no tax benefit.',
-  '401k': 'Counted after tax at your tax rate, since that tax is still owed.',
+  '401k': 'Pre-tax money: taxed at your tax rate when it comes out.',
   roth: 'Already taxed, so counted in full.',
   home: "Kept for reference; it isn't counted in the portfolio.",
 }
