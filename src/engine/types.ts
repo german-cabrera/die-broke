@@ -141,6 +141,8 @@ export interface Projection {
    * spendable assumes, on average.
    */
   expectedReturn: number
+  /** Today's balances, before the first year, grouped by how they're taxed. */
+  startByTaxCents: Record<TaxTreatment, number>
   rows: YearRow[]
   summary: ProjectionSummary
 }

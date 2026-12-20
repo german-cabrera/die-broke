@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { averageReturn, leftoverAccount, runProjection, UNASSIGNED_CASH_ID } from './projection'
+import {
+  afterTaxCents,
+  averageReturn,
+  leftoverAccount,
+  runProjection,
+  UNASSIGNED_CASH_ID,
+} from './projection'
 import { account, amount, cash, fixed, makePlan, percentOf } from './test/plan'
 
 describe('runProjection', () => {
@@ -226,6 +232,25 @@ describe('accounts', () => {
 
     expect(rows[0].accountEndCents).toEqual({ [savings.id]: -200_000 })
     expect(rows[0].endCents).toBe(-200_000)
+  })
+
+  it('counts pre-tax money at what it would be worth after tax', () => {
+    expect(afterTaxCents({ preTax: 10_000, roth: 2_000, taxable: 3_000 }, 0.25)).toBe(12_500)
+    expect(afterTaxCents({ preTax: 0, roth: 0, taxable: -500 }, 0.25)).toBe(-500)
+  })
+
+  it("groups today's balances by how they are taxed, leaving out the home", () => {
+    const plan = makePlan({
+      accounts: [
+        cash(100),
+        account('taxable', 200),
+        account('401k', 400),
+        account('roth', 800),
+        account('home', 1_600),
+      ],
+    })
+
+    expect(runProjection(plan).startByTaxCents).toEqual({ preTax: 400, roth: 800, taxable: 300 })
   })
 
   it('groups balances by how they are taxed', () => {
