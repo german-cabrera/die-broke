@@ -24,7 +24,8 @@ import { ProfileForm } from './profile-form'
 import { ProjectionCard } from './projection-card'
 import { SpendingForm } from './spending-form'
 
-const ages = (from: number, through: number) => `ages ${from}–${through}`
+const ages = (from: number, through: number | null) =>
+  through === null ? `from ${from} until you retire` : `ages ${from}–${through}`
 
 /** Everything the projection needs, entered and edited in one place. */
 export function PlanPage() {
@@ -35,7 +36,9 @@ export function PlanPage() {
   const contributions = useContributions()
   const experiences = useExperiences()
   const plan = usePlan()
-  const planAges = plan ? { current: plan.startAge, end: plan.endAge } : null
+  const planAges = plan
+    ? { current: plan.startAge, retirement: plan.retirementAge, end: plan.endAge }
+    : null
 
   const nameOf = (items: { id: string; name: string }[] | undefined, id: string) =>
     items?.find((item) => item.id === id)?.name ?? 'Deleted'

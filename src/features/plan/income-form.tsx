@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 
-import { FormButtons, FormError, TextField } from '@/components/field'
+import { CheckboxField, Field, FormButtons, FormError, TextField } from '@/components/field'
 import { saveIncome, type Income, type IncomeInput } from '@/data'
 import { errorMessage } from '@/lib/errors'
 
@@ -19,11 +19,13 @@ export function IncomeForm({ income, ages, onDone }: IncomeFormProps) {
   const id = useId()
   const schema = useMemo(() => incomeFormSchema(ages?.end ?? null), [ages?.end])
   const {
+    control,
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: incomeFormValues(income, ages) })
+  const untilRetirement = useWatch({ control, name: 'untilRetirement' })
 
   async function onSubmit(values: IncomeInput) {
     try {
@@ -55,19 +57,34 @@ export function IncomeForm({ income, ages, onDone }: IncomeFormProps) {
         />
         <TextField
           id={`${id}-startAge`}
-          label="From age"
+          label="Start age"
           inputMode="numeric"
           error={errors.startAge?.message}
           {...register('startAge')}
         />
-        <TextField
-          id={`${id}-endAge`}
-          label="Through age"
-          inputMode="numeric"
-          hint="Retiring is just your salary ending."
-          error={errors.endAge?.message}
-          {...register('endAge')}
-        />
+        {untilRetirement ? (
+          <Field id={`${id}-endAge`} label="End age">
+            <p className="py-1.5 text-sm text-muted-foreground">
+              {ages ? `When you retire, at ${ages.retirement}` : 'When you retire'}
+            </p>
+          </Field>
+        ) : (
+          <TextField
+            id={`${id}-endAge`}
+            label="End age"
+            inputMode="numeric"
+            hint="Paid in the year you're this age, too."
+            error={errors.endAge?.message}
+            {...register('endAge')}
+          />
+        )}
+        <div className="sm:col-span-2">
+          <CheckboxField
+            id={`${id}-untilRetirement`}
+            label="Stops when I retire"
+            {...register('untilRetirement')}
+          />
+        </div>
       </div>
       <FormError message={errors.root?.message} />
       <FormButtons submitting={isSubmitting} onCancel={onDone} />

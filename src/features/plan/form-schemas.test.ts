@@ -6,6 +6,7 @@ import {
   contributionFormSchema,
   contributionFormValues,
   incomeFormSchema,
+  incomeFormValues,
   profileFormSchema,
   profileFormValues,
   spendingFormSchema,
@@ -31,6 +32,8 @@ describe('profile form', () => {
   const typed = {
     birthDate: '1991-06-15',
     endAge: '95',
+    retirementAge: '60',
+    retirementSpending: '',
     floor: '50,000',
     target: '0',
     taxRate: '22.5',
@@ -40,6 +43,8 @@ describe('profile form', () => {
     expect(profileFormSchema.parse(typed)).toEqual({
       birthDate: '1991-06-15',
       endAge: 95,
+      retirementAge: 60,
+      retirementSpendingCents: null,
       floorCents: 5_000_000,
       targetEndingCents: 0,
       taxRate: 0.225,
@@ -61,10 +66,35 @@ describe('profile form', () => {
     )
   })
 
+  it('stores retirement spending when given', () => {
+    expect(profileFormSchema.parse({ ...typed, retirementSpending: '48,000' })).toMatchObject({
+      retirementSpendingCents: 4_800_000,
+    })
+  })
+
+  it('keeps retirement within the plan', () => {
+    expect(
+      errorOn(profileFormSchema.safeParse({ ...typed, retirementAge: '96' }), 'retirementAge'),
+    ).toBe('Retire at or before the end of your plan')
+  })
+
+  it('asks what you live on when you are retired already', () => {
+    const retired = { ...typed, retirementAge: '30' }
+
+    expect(errorOn(profileFormSchema.safeParse(retired), 'retirementSpending')).toBe(
+      "You're retired already: enter what you live on",
+    )
+    expect(profileFormSchema.safeParse({ ...retired, retirementSpending: '40000' }).success).toBe(
+      true,
+    )
+  })
+
   it('starts empty, or from the saved profile', () => {
     expect(profileFormValues(null)).toEqual({
       birthDate: '',
       endAge: '95',
+      retirementAge: '65',
+      retirementSpending: '',
       floor: '0',
       target: '0',
       taxRate: '',
@@ -117,7 +147,13 @@ describe('account form', () => {
 })
 
 describe('income and spending forms', () => {
-  const income = { name: 'Salary', yearly: '90,000', startAge: '35', endAge: '55' }
+  const income = {
+    name: 'Salary',
+    yearly: '90,000',
+    startAge: '35',
+    untilRetirement: false,
+    endAge: '55',
+  }
 
   it('turns what was typed into a stored income', () => {
     expect(incomeFormSchema(95).parse(income)).toEqual({
@@ -139,8 +175,47 @@ describe('income and spending forms', () => {
     expect(incomeFormSchema(null).safeParse(income).success).toBe(true)
   })
 
+  it('stops at retirement when ticked, ignoring the end age box', () => {
+    const typed = { ...income, untilRetirement: true, endAge: 'not read' }
+
+    expect(incomeFormSchema(95).parse(typed)).toMatchObject({ endAge: null })
+  })
+
+  it('reports every bad field at once', () => {
+    const result = incomeFormSchema(95).safeParse({
+      ...income,
+      yearly: 'lots',
+      startAge: 'soon',
+      endAge: '200',
+    })
+
+    expect(errorOn(result, 'yearly')).toBe('Enter an amount like 4500 or 1,250.50')
+    expect(errorOn(result, 'startAge')).toBe('Enter a whole age from 0 to 120')
+    expect(errorOn(result, 'endAge')).toBe('Enter a whole age from 0 to 120')
+  })
+
+  it('starts new income this year, stopping at retirement, and round-trips saved income', () => {
+    expect(incomeFormValues(undefined, { current: 35, retirement: 60, end: 95 })).toEqual({
+      name: '',
+      yearly: '',
+      startAge: '35',
+      untilRetirement: true,
+      endAge: '',
+    })
+    const salary = { ...stamps, id: 'i', name: 'Salary', yearlyCents: 9_000_000, startAge: 35 }
+    for (const endAge of [null, 55]) {
+      const saved = { ...salary, endAge }
+      expect(incomeFormSchema(95).parse(incomeFormValues(saved, null))).toEqual({
+        name: 'Salary',
+        yearlyCents: 9_000_000,
+        startAge: 35,
+        endAge,
+      })
+    }
+  })
+
   it('defaults new spending to your current age through the end of the plan', () => {
-    expect(spendingFormValues(undefined, { current: 35, end: 95 })).toMatchObject({
+    expect(spendingFormValues(undefined, { current: 35, retirement: 60, end: 95 })).toMatchObject({
       startAge: '35',
       endAge: '95',
     })
@@ -171,6 +246,7 @@ describe('savings form', () => {
     employerPercent: '',
     yearly: '',
     startAge: '',
+    untilRetirement: false,
     endAge: '',
   }
 
@@ -238,6 +314,18 @@ describe('savings form', () => {
     expect(errorOn(fixedAmount, 'yearly')).toBe('Enter an amount like 4500 or 1,250.50')
   })
 
+  it('stops a fixed amount at retirement when ticked', () => {
+    const typed = {
+      ...blank,
+      kind: 'fixed',
+      yearly: '6,000',
+      startAge: '35',
+      untilRetirement: true,
+    } as const
+
+    expect(contributionFormSchema(95).parse(typed)).toMatchObject({ kind: 'fixed', endAge: null })
+  })
+
   it('keeps a fixed amount within the plan', () => {
     const typed = { ...blank, kind: 'fixed', yearly: '100', startAge: '35', endAge: '99' } as const
 
@@ -274,7 +362,7 @@ describe('savings form', () => {
       contributionFormValues(undefined, {
         accounts: [roth, k401],
         incomes: [salary],
-        ages: { current: 35, end: 95 },
+        ages: { current: 35, retirement: 60, end: 95 },
       }),
     ).toMatchObject({ accountId: 'k401', kind: 'percentOfIncome', incomeId: 'salary' })
   })
@@ -318,5 +406,9 @@ describe('savings form', () => {
       startAge: 35,
       endAge: 50,
     })
+    const untilRetirement = { ...fixedAmount, endAge: null }
+    expect(
+      contributionFormSchema(95).parse(contributionFormValues(untilRetirement, context)),
+    ).toMatchObject({ kind: 'fixed', endAge: null })
   })
 })

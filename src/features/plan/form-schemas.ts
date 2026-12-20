@@ -16,7 +16,7 @@ import {
   type Profile,
   type Spending,
 } from '@/data'
-import { ageField, dollarsField, percentField } from '@/lib/form-fields'
+import { ageField, dollarsField, optionalDollarsField, percentField } from '@/lib/form-fields'
 import { centsToInput } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -25,10 +25,34 @@ import { fractionToInput } from '@/lib/percent'
 // anything storage would reject. The ...FormValues functions go the other
 // way, from a saved record (or nothing) to the text a form starts with.
 
-/** Your current age and the plan's end age, once there's a profile. */
+/** Your current age, retirement age and the plan's end age, once there's a profile. */
 export interface PlanAges {
   current: number
+  retirement: number
   end: number
+}
+
+/** Parses one field with its schema, reporting any problem on that field. */
+function parseField<T>(
+  schema: z.ZodType<T, string>,
+  text: string,
+  path: string,
+  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
+): T | undefined {
+  const result = schema.safeParse(text)
+  if (result.success) return result.data
+  for (const issue of result.error.issues) {
+    ctx.addIssue({ code: 'custom', message: issue.message, path: [path] })
+  }
+  return undefined
+}
+
+/** An end age, or null when it stops at retirement. undefined if it doesn't parse. */
+function parseEndAge(
+  form: { untilRetirement: boolean; endAge: string },
+  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
+): number | null | undefined {
+  return form.untilRetirement ? null : parseField(ageField, form.endAge, 'endAge', ctx)
 }
 
 // Profile
@@ -37,12 +61,15 @@ export const profileFormSchema = z
   .object({
     birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your birth date'),
     endAge: ageField,
+    retirementAge: ageField,
+    retirementSpending: optionalDollarsField,
     floor: dollarsField,
     target: dollarsField,
     taxRate: percentField(0, 99),
   })
-  .transform(({ floor, target, ...rest }) => ({
+  .transform(({ retirementSpending, floor, target, ...rest }) => ({
     ...rest,
+    retirementSpendingCents: retirementSpending,
     floorCents: floor,
     targetEndingCents: target,
   }))
@@ -51,18 +78,41 @@ export const profileFormSchema = z
     const age = ageOn(profile.birthDate, new Date())
     if (age < 0) {
       ctx.addIssue({ code: 'custom', message: "Can't be in the future", path: ['birthDate'] })
-    } else if (profile.endAge <= age) {
+      return
+    }
+    if (profile.endAge <= age) {
       ctx.addIssue({ code: 'custom', message: `Must be over ${age}, your age`, path: ['endAge'] })
+    }
+    // With no working year left, there's nothing to keep living on by default.
+    if (profile.retirementAge <= age && profile.retirementSpendingCents === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: "You're retired already: enter what you live on",
+        path: ['retirementSpending'],
+      })
     }
   })
 
 export type ProfileFormValues = z.input<typeof profileFormSchema>
 
 export function profileFormValues(profile: Profile | null): ProfileFormValues {
-  if (!profile) return { birthDate: '', endAge: '95', floor: '0', target: '0', taxRate: '' }
+  if (!profile) {
+    return {
+      birthDate: '',
+      endAge: '95',
+      retirementAge: '65',
+      retirementSpending: '',
+      floor: '0',
+      target: '0',
+      taxRate: '',
+    }
+  }
   return {
     birthDate: profile.birthDate,
     endAge: String(profile.endAge),
+    retirementAge: String(profile.retirementAge),
+    retirementSpending:
+      profile.retirementSpendingCents === null ? '' : centsToInput(profile.retirementSpendingCents),
     floor: centsToInput(profile.floorCents),
     target: centsToInput(profile.targetEndingCents),
     taxRate: fractionToInput(profile.taxRate),
@@ -95,37 +145,63 @@ export function accountFormValues(account?: Account): AccountFormValues {
 
 // Income and spending: a yearly amount over a range of ages.
 
-/** A check that the end age is within the plan, when there's one. */
+/** A check that the end age is within the plan, when there's one and an end age. */
 function endsInPlan(planEndAge: number | null) {
   return {
-    check: (value: { endAge: number }) => planEndAge === null || value.endAge <= planEndAge,
+    check: (value: { endAge: number | null }) =>
+      planEndAge === null || value.endAge === null || value.endAge <= planEndAge,
     params: { message: `Your plan ends at ${planEndAge}`, path: ['endAge'] },
   }
 }
 
 export function incomeFormSchema(planEndAge: number | null) {
   const inPlan = endsInPlan(planEndAge)
-  return z
-    .object({ name: z.string(), yearly: dollarsField, startAge: ageField, endAge: ageField })
-    .transform(({ yearly, ...rest }) => ({ ...rest, yearlyCents: yearly }))
-    .pipe(incomeInputSchema)
-    .refine(inPlan.check, inPlan.params)
+  return (
+    z
+      .object({
+        name: z.string(),
+        yearly: z.string(),
+        startAge: z.string(),
+        untilRetirement: z.boolean(),
+        endAge: z.string(),
+      })
+      // Every field is checked here, in one pass, so all problems show at once.
+      .transform((form, ctx): z.input<typeof incomeInputSchema> => {
+        const yearlyCents = parseField(dollarsField, form.yearly, 'yearly', ctx)
+        const startAge = parseField(ageField, form.startAge, 'startAge', ctx)
+        const endAge = parseEndAge(form, ctx)
+        if (yearlyCents === undefined || startAge === undefined || endAge === undefined) {
+          return z.NEVER
+        }
+        return { name: form.name, yearlyCents, startAge, endAge }
+      })
+      .pipe(incomeInputSchema)
+      .refine(inPlan.check, inPlan.params)
+  )
 }
 
 export type IncomeFormValues = z.input<ReturnType<typeof incomeFormSchema>>
 
+/** A new income starts this year and stops when you retire, like a salary. */
 export function incomeFormValues(
   income: Income | undefined,
   ages: PlanAges | null,
 ): IncomeFormValues {
   if (!income) {
-    return { name: '', yearly: '', startAge: ages ? String(ages.current) : '', endAge: '' }
+    return {
+      name: '',
+      yearly: '',
+      startAge: ages ? String(ages.current) : '',
+      untilRetirement: true,
+      endAge: '',
+    }
   }
   return {
     name: income.name,
     yearly: centsToInput(income.yearlyCents),
     startAge: String(income.startAge),
-    endAge: String(income.endAge),
+    untilRetirement: income.endAge === null,
+    endAge: income.endAge === null ? '' : String(income.endAge),
   }
 }
 
@@ -171,21 +247,6 @@ export function spendingFormValues(
 // Savings (contributions). The form holds the fields of both kinds, and only
 // the chosen kind's fields are read and checked.
 
-/** Parses one field with its schema, reporting any problem on that field. */
-function parseField<T>(
-  schema: z.ZodType<T, string>,
-  text: string,
-  path: string,
-  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
-): T | undefined {
-  const result = schema.safeParse(text)
-  if (result.success) return result.data
-  for (const issue of result.error.issues) {
-    ctx.addIssue({ code: 'custom', message: issue.message, path: [path] })
-  }
-  return undefined
-}
-
 const shareField = percentField(0, 100)
 
 export function contributionFormSchema(planEndAge: number | null) {
@@ -200,6 +261,7 @@ export function contributionFormSchema(planEndAge: number | null) {
         employerPercent: z.string(),
         yearly: z.string(),
         startAge: z.string(),
+        untilRetirement: z.boolean(),
         endAge: z.string(),
       })
       // Every field is checked here, in one pass, so all problems show at once.
@@ -235,7 +297,7 @@ export function contributionFormSchema(planEndAge: number | null) {
         }
         const yearlyCents = parseField(dollarsField, form.yearly, 'yearly', ctx)
         const startAge = parseField(ageField, form.startAge, 'startAge', ctx)
-        const endAge = parseField(ageField, form.endAge, 'endAge', ctx)
+        const endAge = parseEndAge(form, ctx)
         if (
           accountId === '' ||
           yearlyCents === undefined ||
@@ -274,7 +336,8 @@ export function contributionFormValues(
     employerPercent: '',
     yearly: '',
     startAge: ages ? String(ages.current) : '',
-    endAge: ages ? String(ages.end) : '',
+    untilRetirement: true,
+    endAge: '',
   }
   if (!contribution) {
     const into = accounts.find((a) => a.type === '401k') ?? accounts[0]
@@ -291,7 +354,8 @@ export function contributionFormValues(
       kind: 'fixed',
       yearly: centsToInput(contribution.yearlyCents),
       startAge: String(contribution.startAge),
-      endAge: String(contribution.endAge),
+      untilRetirement: contribution.endAge === null,
+      endAge: contribution.endAge === null ? '' : String(contribution.endAge),
     }
   }
   return {

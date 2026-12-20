@@ -60,6 +60,23 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
               {...register('endAge')}
             />
             <TextField
+              id={`${id}-retirementAge`}
+              label="Retirement age"
+              inputMode="numeric"
+              hint="The first year you no longer work. Income and savings set to stop when you retire end the year before."
+              error={errors.retirementAge?.message}
+              {...register('retirementAge')}
+            />
+            <TextField
+              id={`${id}-retirementSpending`}
+              label="Spending in retirement ($ a year)"
+              inputMode="decimal"
+              placeholder="Same as before retiring"
+              hint="What you'll live on once retired. Leave blank to keep living on what you do in your last working year."
+              error={errors.retirementSpending?.message}
+              {...register('retirementSpending')}
+            />
+            <TextField
               id={`${id}-floor`}
               label="Floor ($)"
               inputMode="decimal"

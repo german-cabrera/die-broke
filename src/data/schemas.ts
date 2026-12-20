@@ -8,8 +8,11 @@ const cents = z.number().int().nonnegative()
 const age = z.number().int().min(0).max(120)
 
 const ageRange = { startAge: age, endAge: age }
+/** Like ageRange, but a null endAge means until you retire. */
+const untilRetirementRange = { startAge: age, endAge: age.nullable() }
 const agesInOrder = {
-  check: (value: { startAge: number; endAge: number }) => value.startAge <= value.endAge,
+  check: (value: { startAge: number; endAge: number | null }) =>
+    value.endAge === null || value.startAge <= value.endAge,
   message: { message: 'Start age must be at or before end age', path: ['endAge'] },
 }
 
@@ -42,15 +45,30 @@ const profileFields = {
   birthDate: z.iso.date(),
   /** The last age to plan for. */
   endAge: age,
-  /** The portfolio should never end a year below this. */
+  /**
+   * The first age you're retired. Income and savings set to stop when you
+   * retire end the year before.
+   */
+  retirementAge: age,
+  /** What you live on each year once retired; null keeps what you lived on just before. */
+  retirementSpendingCents: cents.nullable(),
+  /** The safety cushion: the portfolio should never end a year below this. */
   floorCents: cents,
   /** What you want left at endAge; 0 means die with zero. */
   targetEndingCents: cents,
   /** Flat effective tax rate on income, as a fraction: 0.22 means 22%. */
   taxRate: z.number().min(0).max(0.99),
 }
-export const profileInputSchema = z.object(profileFields)
-export const profileSchema = z.object({ ...baseFields, ...profileFields })
+const retiresInPlan = {
+  check: (value: { retirementAge: number; endAge: number }) => value.retirementAge <= value.endAge,
+  message: { message: 'Retire at or before the end of your plan', path: ['retirementAge'] },
+}
+export const profileInputSchema = z
+  .object(profileFields)
+  .refine(retiresInPlan.check, retiresInPlan.message)
+export const profileSchema = z
+  .object({ ...baseFields, ...profileFields })
+  .refine(retiresInPlan.check, retiresInPlan.message)
 export type ProfileInput = z.infer<typeof profileInputSchema>
 export type Profile = z.infer<typeof profileSchema>
 
@@ -68,8 +86,9 @@ export const accountSchema = z.object({ ...baseFields, ...accountFields })
 export type AccountInput = z.infer<typeof accountInputSchema>
 export type Account = z.infer<typeof accountSchema>
 
-// Income, before tax, every year from startAge through endAge.
-const incomeFields = { name, yearlyCents: cents, ...ageRange }
+// Income, before tax, every year from startAge through endAge. A null
+// endAge means until you retire.
+const incomeFields = { name, yearlyCents: cents, ...untilRetirementRange }
 export const incomeInputSchema = z
   .object(incomeFields)
   .refine(agesInOrder.check, agesInOrder.message)
@@ -109,7 +128,8 @@ const fixedFields = {
   accountId: z.string().min(1),
   kind: z.literal('fixed'),
   yearlyCents: cents,
-  ...ageRange,
+  /** A null endAge means until you retire. */
+  ...untilRetirementRange,
 }
 export const contributionInputSchema = z.discriminatedUnion('kind', [
   z.object(percentOfIncomeFields),

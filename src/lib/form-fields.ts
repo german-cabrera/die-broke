@@ -16,6 +16,17 @@ export const dollarsField = z.string().transform((text, ctx) => {
   return cents
 })
 
+/** Like dollarsField, but blank means no amount (null). */
+export const optionalDollarsField = z.string().transform((text, ctx) => {
+  if (text.trim() === '') return null
+  const cents = parseDollars(text)
+  if (cents === null) {
+    ctx.addIssue({ code: 'custom', message: 'Enter an amount like 4500 or 1,250.50' })
+    return z.NEVER
+  }
+  return cents
+})
+
 /** A percent between min and max, stored as a fraction: "5" becomes 0.05. */
 export function percentField(min: number, max: number) {
   return z.string().transform((text, ctx) => {
