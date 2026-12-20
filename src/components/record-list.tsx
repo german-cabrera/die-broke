@@ -15,6 +15,8 @@ interface RecordListProps<T extends { id: string }> {
   /** The add form (no item) or edit form; it calls close when done or cancelled. */
   renderForm: (item: T | undefined, close: () => void) => ReactNode
   onDelete: (id: string) => Promise<void>
+  /** Shown at the bottom of the card, below the add button. */
+  footer?: ReactNode
 }
 
 const NEW = 'new'
@@ -29,6 +31,7 @@ export function RecordList<T extends { id: string }>({
   describe,
   renderForm,
   onDelete,
+  footer,
 }: RecordListProps<T>) {
   // The id of the item being edited, NEW when adding, or null.
   const [editing, setEditing] = useState<string | null>(null)
@@ -76,6 +79,7 @@ export function RecordList<T extends { id: string }>({
             {addLabel}
           </Button>
         )}
+        {footer}
       </CardContent>
     </Card>
   )

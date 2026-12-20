@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   accountFormSchema,
   accountFormValues,
+  contributionFormSchema,
+  contributionFormValues,
   incomeFormSchema,
   profileFormSchema,
   profileFormValues,
@@ -157,6 +159,164 @@ describe('income and spending forms', () => {
     expect(spendingFormSchema(95).parse(typed)).toMatchObject({
       kind: 'survival',
       yearlyCents: 2_400_000,
+    })
+  })
+})
+
+describe('savings form', () => {
+  const blank = {
+    accountId: 'k401',
+    incomeId: '',
+    percent: '',
+    employerPercent: '',
+    yearly: '',
+    startAge: '',
+    endAge: '',
+  }
+
+  it('turns a share of an income into a stored contribution', () => {
+    const typed = {
+      ...blank,
+      kind: 'percentOfIncome',
+      incomeId: 'salary',
+      percent: '10',
+      employerPercent: '4',
+    } as const
+
+    expect(contributionFormSchema(95).parse(typed)).toEqual({
+      accountId: 'k401',
+      kind: 'percentOfIncome',
+      incomeId: 'salary',
+      percent: 0.1,
+      employerPercent: 0.04,
+    })
+  })
+
+  it('treats a blank employer share as none', () => {
+    const typed = { ...blank, kind: 'percentOfIncome', incomeId: 'salary', percent: '6' } as const
+
+    expect(contributionFormSchema(95).parse(typed)).toMatchObject({ employerPercent: 0 })
+  })
+
+  it('turns a fixed amount into a stored contribution, ignoring the other fields', () => {
+    const typed = {
+      ...blank,
+      kind: 'fixed',
+      percent: 'not read',
+      yearly: '6,500',
+      startAge: '35',
+      endAge: '50',
+    } as const
+
+    expect(contributionFormSchema(95).parse(typed)).toEqual({
+      accountId: 'k401',
+      kind: 'fixed',
+      yearlyCents: 650_000,
+      startAge: 35,
+      endAge: 50,
+    })
+  })
+
+  it('reports problems on the fields of the chosen kind', () => {
+    const share = contributionFormSchema(95).safeParse({
+      ...blank,
+      accountId: '',
+      kind: 'percentOfIncome',
+      percent: '150',
+    })
+    expect(errorOn(share, 'accountId')).toBe('Choose an account')
+    expect(errorOn(share, 'incomeId')).toBe('Choose an income')
+    expect(errorOn(share, 'percent')).toBe('Enter a percent from 0 to 100')
+
+    const fixedAmount = contributionFormSchema(95).safeParse({
+      ...blank,
+      kind: 'fixed',
+      yearly: 'lots',
+      startAge: '35',
+      endAge: '50',
+    })
+    expect(errorOn(fixedAmount, 'yearly')).toBe('Enter an amount like 4500 or 1,250.50')
+  })
+
+  it('keeps a fixed amount within the plan', () => {
+    const typed = { ...blank, kind: 'fixed', yearly: '100', startAge: '35', endAge: '99' } as const
+
+    expect(errorOn(contributionFormSchema(95).safeParse(typed), 'endAge')).toBe(
+      'Your plan ends at 95',
+    )
+  })
+
+  const stampsFor = (id: string) => ({ ...stamps, id })
+  const k401 = {
+    ...stampsFor('k401'),
+    name: '401k',
+    type: '401k',
+    balanceCents: 0,
+    expectedReturn: 0.05,
+  } as const
+  const roth = {
+    ...stampsFor('roth'),
+    name: 'Roth',
+    type: 'roth',
+    balanceCents: 0,
+    expectedReturn: 0.05,
+  } as const
+  const salary = {
+    ...stampsFor('salary'),
+    name: 'Salary',
+    yearlyCents: 9_000_000,
+    startAge: 35,
+    endAge: 55,
+  }
+
+  it('starts new savings as a share of your first income into your 401k', () => {
+    expect(
+      contributionFormValues(undefined, {
+        accounts: [roth, k401],
+        incomes: [salary],
+        ages: { current: 35, end: 95 },
+      }),
+    ).toMatchObject({ accountId: 'k401', kind: 'percentOfIncome', incomeId: 'salary' })
+  })
+
+  it('starts as a fixed amount when there is no income', () => {
+    expect(
+      contributionFormValues(undefined, { accounts: [roth], incomes: [], ages: null }),
+    ).toMatchObject({ accountId: 'roth', kind: 'fixed', incomeId: '' })
+  })
+
+  it('round-trips saved savings of both kinds', () => {
+    const context = { accounts: [k401], incomes: [salary], ages: null }
+    const share = {
+      ...stampsFor('c1'),
+      accountId: 'k401',
+      kind: 'percentOfIncome',
+      incomeId: 'salary',
+      percent: 0.1,
+      employerPercent: 0,
+    } as const
+    const fixedAmount = {
+      ...stampsFor('c2'),
+      accountId: 'k401',
+      kind: 'fixed',
+      yearlyCents: 650_050,
+      startAge: 35,
+      endAge: 50,
+    } as const
+
+    expect(contributionFormSchema(95).parse(contributionFormValues(share, context))).toEqual({
+      accountId: 'k401',
+      kind: 'percentOfIncome',
+      incomeId: 'salary',
+      percent: 0.1,
+      employerPercent: 0,
+    })
+    expect(contributionFormSchema(95).parse(contributionFormValues(fixedAmount, context))).toEqual({
+      accountId: 'k401',
+      kind: 'fixed',
+      yearlyCents: 650_050,
+      startAge: 35,
+      endAge: 50,
     })
   })
 })

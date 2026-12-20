@@ -16,6 +16,7 @@ interface SelectFieldProps<T extends FieldValues, Out extends FieldValues, V ext
   id: string
   label: string
   hint?: string
+  error?: string
   options: readonly V[]
   labels: Record<V, string>
 }
@@ -27,11 +28,12 @@ export function SelectField<T extends FieldValues, Out extends FieldValues, V ex
   id,
   label,
   hint,
+  error,
   options,
   labels,
 }: SelectFieldProps<T, Out, V>) {
   return (
-    <Field id={id} label={label} hint={hint}>
+    <Field id={id} label={label} hint={hint} error={error}>
       <Controller
         control={control}
         name={name}
@@ -40,7 +42,8 @@ export function SelectField<T extends FieldValues, Out extends FieldValues, V ex
             <SelectTrigger
               id={id}
               className="w-full"
-              aria-describedby={hint ? `${id}-hint` : undefined}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
             >
               <SelectValue />
             </SelectTrigger>

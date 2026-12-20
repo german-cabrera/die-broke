@@ -4,11 +4,14 @@ import {
   accountInputSchema,
   accountTypes,
   ageOn,
+  contributionInputSchema,
+  contributionKinds,
   incomeInputSchema,
   profileInputSchema,
   spendingInputSchema,
   spendingKinds,
   type Account,
+  type Contribution,
   type Income,
   type Profile,
   type Spending,
@@ -81,7 +84,7 @@ export const accountFormSchema = z
 export type AccountFormValues = z.input<typeof accountFormSchema>
 
 export function accountFormValues(account?: Account): AccountFormValues {
-  if (!account) return { name: '', type: 'taxable', balance: '', expectedReturn: '' }
+  if (!account) return { name: '', type: '401k', balance: '', expectedReturn: '' }
   return {
     name: account.name,
     type: account.type,
@@ -162,5 +165,142 @@ export function spendingFormValues(
     yearly: centsToInput(spending.yearlyCents),
     startAge: String(spending.startAge),
     endAge: String(spending.endAge),
+  }
+}
+
+// Savings (contributions). The form holds the fields of both kinds, and only
+// the chosen kind's fields are read and checked.
+
+/** Parses one field with its schema, reporting any problem on that field. */
+function parseField<T>(
+  schema: z.ZodType<T, string>,
+  text: string,
+  path: string,
+  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
+): T | undefined {
+  const result = schema.safeParse(text)
+  if (result.success) return result.data
+  for (const issue of result.error.issues) {
+    ctx.addIssue({ code: 'custom', message: issue.message, path: [path] })
+  }
+  return undefined
+}
+
+const shareField = percentField(0, 100)
+
+export function contributionFormSchema(planEndAge: number | null) {
+  const inPlan = endsInPlan(planEndAge)
+  return (
+    z
+      .object({
+        accountId: z.string(),
+        kind: z.enum(contributionKinds),
+        incomeId: z.string(),
+        percent: z.string(),
+        employerPercent: z.string(),
+        yearly: z.string(),
+        startAge: z.string(),
+        endAge: z.string(),
+      })
+      // Every field is checked here, in one pass, so all problems show at once.
+      .transform((form, ctx): z.input<typeof contributionInputSchema> => {
+        const { accountId } = form
+        if (accountId === '') {
+          ctx.addIssue({ code: 'custom', message: 'Choose an account', path: ['accountId'] })
+        }
+        if (form.kind === 'percentOfIncome') {
+          if (form.incomeId === '') {
+            ctx.addIssue({ code: 'custom', message: 'Choose an income', path: ['incomeId'] })
+          }
+          const percent = parseField(shareField, form.percent, 'percent', ctx)
+          const employerPercent =
+            form.employerPercent.trim() === ''
+              ? 0
+              : parseField(shareField, form.employerPercent, 'employerPercent', ctx)
+          if (
+            accountId === '' ||
+            form.incomeId === '' ||
+            percent === undefined ||
+            employerPercent === undefined
+          ) {
+            return z.NEVER
+          }
+          return {
+            accountId,
+            kind: 'percentOfIncome',
+            incomeId: form.incomeId,
+            percent,
+            employerPercent,
+          }
+        }
+        const yearlyCents = parseField(dollarsField, form.yearly, 'yearly', ctx)
+        const startAge = parseField(ageField, form.startAge, 'startAge', ctx)
+        const endAge = parseField(ageField, form.endAge, 'endAge', ctx)
+        if (
+          accountId === '' ||
+          yearlyCents === undefined ||
+          startAge === undefined ||
+          endAge === undefined
+        ) {
+          return z.NEVER
+        }
+        return { accountId, kind: 'fixed', yearlyCents, startAge, endAge }
+      })
+      .pipe(contributionInputSchema)
+      .refine((c) => c.kind !== 'fixed' || inPlan.check(c), inPlan.params)
+  )
+}
+
+export type ContributionFormValues = z.input<ReturnType<typeof contributionFormSchema>>
+
+interface ContributionDefaults {
+  /** Accounts savings can go into: every account but the home. */
+  accounts: Account[]
+  incomes: Income[]
+  ages: PlanAges | null
+}
+
+/**
+ * A new contribution starts as a share of your first income into your
+ * first 401k (or first account), or a fixed amount if there's no income.
+ */
+export function contributionFormValues(
+  contribution: Contribution | undefined,
+  { accounts, incomes, ages }: ContributionDefaults,
+): ContributionFormValues {
+  const blank = {
+    incomeId: incomes[0]?.id ?? '',
+    percent: '',
+    employerPercent: '',
+    yearly: '',
+    startAge: ages ? String(ages.current) : '',
+    endAge: ages ? String(ages.end) : '',
+  }
+  if (!contribution) {
+    const into = accounts.find((a) => a.type === '401k') ?? accounts[0]
+    return {
+      ...blank,
+      accountId: into?.id ?? '',
+      kind: incomes.length > 0 ? 'percentOfIncome' : 'fixed',
+    }
+  }
+  if (contribution.kind === 'fixed') {
+    return {
+      ...blank,
+      accountId: contribution.accountId,
+      kind: 'fixed',
+      yearly: centsToInput(contribution.yearlyCents),
+      startAge: String(contribution.startAge),
+      endAge: String(contribution.endAge),
+    }
+  }
+  return {
+    ...blank,
+    accountId: contribution.accountId,
+    kind: 'percentOfIncome',
+    incomeId: contribution.incomeId,
+    percent: fractionToInput(contribution.percent),
+    employerPercent:
+      contribution.employerPercent === 0 ? '' : fractionToInput(contribution.employerPercent),
   }
 }
