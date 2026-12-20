@@ -6,23 +6,23 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (profile, accounts, savings, income and spending) and your experiences, all saved in your browser, and see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
 - Money is a means to experiences, not the goal. The aim is to get the most out of life, not to die with the most money.
 - Experiences pay a "memory dividend", so having them earlier is worth more.
 - Life splits into time buckets (5–10 year seasons), and some experiences only fit certain windows of health, age and free time.
-- Net worth should peak at some point and then be spent down on purpose, with a safety floor so you never run out.
+- Net worth should peak at some point and then be spent down on purpose, with a safety cushion so you never run out.
 - The app answers "What can I safely spend on living, and when?" rather than "Am I saving enough?"
 
 ## Planned features
 
 - **Life timeline:** an age axis split into buckets, experiences placed in them, and the net-worth curve above.
 - **Experience cards:** cost, one-off or recurring, target bucket or age, physical intensity, who it's with, priority, status and rating.
-- **Spend-down projection:** accounts, contributions, returns, income and spending, projected to a chosen end age and aiming near zero.
+- **Spend-down projection:** accounts, savings, returns, income, a retirement age and retirement spending, projected to a chosen end age and aiming near zero.
 - **Impact panel:** how each experience changes your net-worth peak, retirement date and ending balance, plus how many hours of work it costs.
-- **Spendable:** how much more you could spend every year, or this year alone, while staying above your floor and reaching your target. It's shown with the return it assumes.
+- **Spendable:** how much more you could spend every year, or this year alone, while staying above your safety cushion and reaching your target. It's shown with the return it assumes.
 - **Window alerts:** a bucket is closing, or a physical experience is drifting past your expected high-energy years.
 - **Leftover-money warning:** money projected to be unspent at death.
 - **Scenarios:** what-if changes (experiences switched off or moved) compared side by side.
@@ -75,8 +75,8 @@ src/
 - **Cash flow:** other costs and experiences are paid on top of what you live on, out of your accounts. A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then Roth. A surplus, such as Social Security beyond what you spend, goes to your leftover account (checking by default).
 - **Timing:** year by year from your current age to your end age. Returns are earned on each account's start-of-year balance plus half the year's flows, and a negative balance earns nothing.
 - **Taxes:** one flat effective rate, on income after pre-tax contributions and on 401k withdrawals.
-- **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the floor, and the ending balance.
-- **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the floor and ends at or above the target. Negative means you'd need to cut.
+- **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the safety cushion (the floor, in code), and the ending balance.
+- **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the safety cushion and ends at or above the target. Negative means you'd need to cut.
 - **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
 - **Later:** Monte Carlo in a Web Worker, real tax rules, early-withdrawal penalties, contribution limits and required withdrawals.
 
@@ -84,11 +84,11 @@ src/
 
 The Zod schemas in `src/data/schemas.ts` define every record, and every write is checked against them. Each record also has `id`, `userId`, `createdAt` and `updatedAt`.
 
-- **profile** (one per user): birth date, end age, floor, target ending balance, tax rate. The age your high-energy years end arrives with milestone 4.
+- **profile** (one per user): birth date, end age, retirement age, retirement spending (blank keeps what you lived on before retiring), safety cushion (`floorCents`), target ending balance, tax rate. The age your high-energy years end arrives with milestone 4.
 - **accounts:** name, type (cash, brokerage, 401k, Roth, home), balance, expected return
-- **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount with a start and end age
-- **income:** name, yearly amount before tax, start age, end age (salary, Social Security, pension)
-- **spending:** name, kind (survival or lifestyle), yearly amount, start age, end age
+- **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount (entered per month) with a start age and an end age or "at retirement"
+- **income:** name, yearly amount before tax, start age, end age or "at retirement" (salary, Social Security, pension)
+- **spending** (shown as Other costs): costs on top of what you live on, like college or a car. Name, kind (survival or lifestyle), yearly amount, start age, end age
 - **buckets:** name, start age, end age
 - **experiences:** title, cost, one-off or recurring, bucket or target age, physical intensity (1–5), people, priority, status, rating
 - **scenarios:** a name plus its changes, stored as JSON

@@ -21,7 +21,7 @@ impactOf(plan, experienceId) // the plan with and without one experience
 - **Retirement age:** the first age you're retired. Before it, the engine works out what you live on from your pay and your savings; from it, you live on your retirement spending.
 - **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
 - **Your 401k:** add it under Savings as a share of your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
-- **Roth, brokerage or regular savings:** add them under Savings too, as a share of an income or a fixed amount. They come out of take-home pay.
+- **Roth, brokerage or regular savings:** add them under Savings too, as a share of an income or a fixed amount per month. They come out of take-home pay.
 - **What you live on:** nothing to enter while you work. It's the take-home pay your savings leave, paycheck deductions like health insurance included.
 - **Retirement spending:** what you'll live on each year once retired. Leave it out to keep living on what you did in your last working year.
 - **Other costs:** only things outside what you live on, like college or a car. They're paid on top, from your accounts.
@@ -123,7 +123,7 @@ It also returns a summary:
 
 - **`peak`:** the highest end-of-year balance, and the age it happens at
 - **`depletionAge`:** the first age that ends below zero, or `null` if the money lasts
-- **`floorBreachAge`:** the first age that ends below your floor, or `null`
+- **`floorBreachAge`:** the first age that ends below your floor (the app calls it your safety cushion), or `null`
 - **`endingCents`:** the balance at the end of `endAge`
 - **`onTrack`:** true when no year ends below the floor and the ending meets your target
 
