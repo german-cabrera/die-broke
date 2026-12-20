@@ -62,7 +62,7 @@ export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProp
               id={`${id}-endAge`}
               label="Plan until age"
               inputMode="numeric"
-              hint="The last age to plan for."
+              hint="Your life expectancy, or a little past it."
               error={errors.endAge?.message}
               {...register('endAge')}
             />
@@ -89,9 +89,9 @@ export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProp
             />
             <TextField
               id={`${id}-floor`}
-              label="Floor ($)"
+              label="Safety cushion ($)"
               inputMode="decimal"
-              hint="The least you ever want in your portfolio."
+              hint="The least you ever want to have, for emergencies or a long life. You're warned if a year ends below it, and Spendable keeps you above it."
               error={errors.floor?.message}
               {...register('floor')}
             />

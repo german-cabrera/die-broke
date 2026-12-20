@@ -29,7 +29,7 @@ export function ProjectionSummary({ plan, projection, spendable }: ProjectionSum
         value={depletionAge === null ? 'Never' : <Warning>At {depletionAge}</Warning>}
         detail={
           floorBreachAge !== null && plan.floorCents > 0
-            ? `Below your floor from ${floorBreachAge}`
+            ? `Below your safety cushion from ${floorBreachAge}`
             : depletionAge === null
               ? `Lasts past ${plan.endAge}`
               : `Your plan ends at ${plan.endAge}`
@@ -88,7 +88,7 @@ function spendableValue(everyYear: number | null): ReactNode {
 
 function spendableDetail({ everyYear, thisYear }: ProjectionSummaryProps['spendable']): string {
   if (everyYear === null) return 'No change to spending gets this on track'
-  if (everyYear < 0) return 'To stay above your floor and reach your target'
+  if (everyYear < 0) return 'To stay above your safety cushion and reach your target'
   if (thisYear === null || thisYear === Infinity || thisYear < 0) return 'More every year'
   return `Or ${formatCentsCompact(thisYear)} this year only`
 }

@@ -97,7 +97,7 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
                 strokeWidth={1.5}
                 strokeDasharray="6 4"
                 label={{
-                  value: `Floor ${formatCentsCompact(floorCents)}`,
+                  value: `Safety cushion ${formatCentsCompact(floorCents)}`,
                   position: 'insideBottomRight',
                   fill: ink.secondary,
                   fontSize: 12,
