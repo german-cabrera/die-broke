@@ -23,3 +23,11 @@ const withCents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 
 export function formatCents(cents: Cents): string {
   return cents % 100 === 0 ? wholeDollars.format(cents / 100) : withCents.format(cents / 100)
 }
+
+/** Cents as plain text for an input to edit: 450000 -> "4500", 8050 -> "80.50". */
+export function centsToInput(cents: Cents): string {
+  const fraction = cents % 100
+  return fraction === 0
+    ? String(cents / 100)
+    : `${(cents - fraction) / 100}.${String(fraction).padStart(2, '0')}`
+}
