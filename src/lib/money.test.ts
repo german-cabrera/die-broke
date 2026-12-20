@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { centsToInput, formatCents, parseDollars } from './money'
+import { centsToInput, formatCents, formatCentsCompact, formatDollars, parseDollars } from './money'
 
 describe('parseDollars', () => {
   it.each([
@@ -49,5 +49,34 @@ describe('centsToInput', () => {
     for (const cents of [0, 5, 8_050, 450_000, 99_999_999]) {
       expect(parseDollars(centsToInput(cents))).toBe(cents)
     }
+  })
+})
+
+describe('formatDollars', () => {
+  it.each([
+    [28_012_950, '$280,130'],
+    [8_049, '$80'],
+    [-500_000, '-$5,000'],
+    [-40, '$0'],
+  ])('formats %j as %j', (cents, expected) => {
+    expect(formatDollars(cents)).toBe(expected)
+  })
+})
+
+describe('formatCentsCompact', () => {
+  it.each([
+    [945_000, '$9,450'],
+    [1_000_000, '$10K'],
+    [45_000_000, '$450K'],
+    [125_000_000, '$1.3M'],
+    [-125_000_000, '-$1.3M'],
+    [-40, '$0'],
+  ])('formats %j as %j', (cents, expected) => {
+    expect(formatCentsCompact(cents)).toBe(expected)
+  })
+
+  it('can make small amounts compact too, for an axis', () => {
+    expect(formatCentsCompact(500_000, { always: true })).toBe('$5K')
+    expect(formatCentsCompact(0, { always: true })).toBe('$0')
   })
 })

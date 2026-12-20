@@ -19,6 +19,14 @@ const wholeDollars = new Intl.NumberFormat('en-US', {
 })
 const withCents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
+const compactDollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+})
+
 /** Formats cents as US dollars: 450000 -> "$4,500", 8050 -> "$80.50". */
 export function formatCents(cents: Cents): string {
   return cents % 100 === 0 ? wholeDollars.format(cents / 100) : withCents.format(cents / 100)
@@ -30,4 +38,22 @@ export function centsToInput(cents: Cents): string {
   return fraction === 0
     ? String(cents / 100)
     : `${(cents - fraction) / 100}.${String(fraction).padStart(2, '0')}`
+}
+
+/** Rounds cents to whole dollars: 28012950 -> "$280,130". */
+export function formatDollars(cents: Cents): string {
+  // `|| 0` turns -0 into 0, so a tiny negative amount doesn't show as "-$0".
+  return wholeDollars.format(Math.round(cents / 100) || 0)
+}
+
+/**
+ * Short dollars for headline numbers and chart labels: in full under
+ * $10,000, compact above it: 945000 -> "$9,450", 125000000 -> "$1.3M".
+ * `always` makes small amounts compact too, so an axis uses one style.
+ */
+export function formatCentsCompact(cents: Cents, { always = false } = {}): string {
+  const dollars = Math.round(cents / 100) || 0
+  return always || Math.abs(dollars) >= 10_000
+    ? compactDollars.format(dollars)
+    : wholeDollars.format(dollars)
 }
