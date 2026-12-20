@@ -7,21 +7,23 @@ export { deleteContribution, saveContribution, useContributions } from './contri
 export { deleteExperience, saveExperience, useExperiences } from './experiences'
 export { deleteIncome, saveIncome, useIncomes } from './incomes'
 export { ageOn, usePlan } from './plan'
-export { saveProfile, useProfile } from './profile'
+export { saveProfile, saveRetirement, useProfile } from './profile'
 export { deleteSpending, saveSpending, useSpending } from './spending'
 // Input schemas, so forms validate with the same rules as storage.
 export {
+  aboutYouInputSchema,
   accountInputSchema,
   accountTypes,
   contributionInputSchema,
   contributionKinds,
   experienceInputSchema,
   incomeInputSchema,
-  profileInputSchema,
+  retirementInputSchema,
   spendingInputSchema,
   spendingKinds,
 } from './schemas'
 export type {
+  AboutYouInput,
   Account,
   AccountInput,
   Contribution,
@@ -31,7 +33,7 @@ export type {
   Income,
   IncomeInput,
   Profile,
-  ProfileInput,
+  RetirementInput,
   Spending,
   SpendingInput,
 } from './schemas'

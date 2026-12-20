@@ -1,13 +1,14 @@
 import { z } from 'zod'
 
 import {
+  aboutYouInputSchema,
   accountInputSchema,
   accountTypes,
   ageOn,
   contributionInputSchema,
   contributionKinds,
   incomeInputSchema,
-  profileInputSchema,
+  retirementInputSchema,
   spendingInputSchema,
   spendingKinds,
   type Account,
@@ -55,67 +56,94 @@ function parseEndAge(
   return form.untilRetirement ? null : parseField(ageField, form.endAge, 'endAge', ctx)
 }
 
-// Profile
+// About you
 
-export const profileFormSchema = z
-  .object({
-    birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your birth date'),
-    endAge: ageField,
-    retirementAge: ageField,
-    retirementSpending: optionalDollarsField,
-    floor: dollarsField,
-    target: dollarsField,
-    taxRate: percentField(0, 99),
-  })
-  .transform(({ retirementSpending, floor, target, ...rest }) => ({
-    ...rest,
-    retirementSpendingCents: retirementSpending,
-    floorCents: floor,
-    targetEndingCents: target,
-  }))
-  .pipe(profileInputSchema)
-  .superRefine((profile, ctx) => {
-    const age = ageOn(profile.birthDate, new Date())
-    if (age < 0) {
-      ctx.addIssue({ code: 'custom', message: "Can't be in the future", path: ['birthDate'] })
-      return
-    }
-    if (profile.endAge <= age) {
-      ctx.addIssue({ code: 'custom', message: `Must be over ${age}, your age`, path: ['endAge'] })
-    }
-    // With no working year left, there's nothing to keep living on by default.
-    if (profile.retirementAge <= age && profile.retirementSpendingCents === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: "You're retired already: enter what you live on",
-        path: ['retirementSpending'],
-      })
-    }
-  })
+/** retirementAge is the saved one, if any: the plan can't end before it. */
+export function profileFormSchema(retirementAge: number | null) {
+  return z
+    .object({
+      birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your birth date'),
+      endAge: ageField,
+      floor: dollarsField,
+      target: dollarsField,
+      taxRate: percentField(0, 99),
+    })
+    .transform(({ floor, target, ...rest }) => ({
+      ...rest,
+      floorCents: floor,
+      targetEndingCents: target,
+    }))
+    .pipe(aboutYouInputSchema)
+    .superRefine((profile, ctx) => {
+      const age = ageOn(profile.birthDate, new Date())
+      if (age < 0) {
+        ctx.addIssue({ code: 'custom', message: "Can't be in the future", path: ['birthDate'] })
+      } else if (profile.endAge <= age) {
+        ctx.addIssue({ code: 'custom', message: `Must be over ${age}, your age`, path: ['endAge'] })
+      } else if (retirementAge !== null && profile.endAge < retirementAge) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Must be at or after your retirement age, ${retirementAge}`,
+          path: ['endAge'],
+        })
+      }
+    })
+}
 
-export type ProfileFormValues = z.input<typeof profileFormSchema>
+export type ProfileFormValues = z.input<ReturnType<typeof profileFormSchema>>
 
 export function profileFormValues(profile: Profile | null): ProfileFormValues {
-  if (!profile) {
-    return {
-      birthDate: '',
-      endAge: '95',
-      retirementAge: '65',
-      retirementSpending: '',
-      floor: '0',
-      target: '0',
-      taxRate: '',
-    }
-  }
+  if (!profile) return { birthDate: '', endAge: '95', floor: '0', target: '0', taxRate: '' }
   return {
     birthDate: profile.birthDate,
     endAge: String(profile.endAge),
-    retirementAge: String(profile.retirementAge),
-    retirementSpending:
-      profile.retirementSpendingCents === null ? '' : centsToInput(profile.retirementSpendingCents),
     floor: centsToInput(profile.floorCents),
     target: centsToInput(profile.targetEndingCents),
     taxRate: fractionToInput(profile.taxRate),
+  }
+}
+
+// Retirement
+
+/** Spending is typed per month, after tax, and stored per year like every amount. */
+export function retirementFormSchema(ages: Pick<PlanAges, 'current' | 'end'> | null) {
+  return z
+    .object({ retirementAge: ageField, monthlySpending: optionalDollarsField })
+    .transform(({ retirementAge, monthlySpending }) => ({
+      retirementAge,
+      retirementSpendingCents: monthlySpending === null ? null : monthlySpending * 12,
+    }))
+    .pipe(retirementInputSchema)
+    .superRefine((retirement, ctx) => {
+      if (ages === null) return
+      if (retirement.retirementAge > ages.end) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Your plan ends at ${ages.end}`,
+          path: ['retirementAge'],
+        })
+      }
+      // With no working year left, there's nothing to keep living on by default.
+      if (retirement.retirementAge <= ages.current && retirement.retirementSpendingCents === null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: "You're retired already: enter what you spend",
+          path: ['monthlySpending'],
+        })
+      }
+    })
+}
+
+export type RetirementFormValues = z.input<ReturnType<typeof retirementFormSchema>>
+
+export function retirementFormValues(profile: Profile): RetirementFormValues {
+  return {
+    retirementAge: String(profile.retirementAge),
+    // Rounded to the cent, for yearly amounts that don't split evenly.
+    monthlySpending:
+      profile.retirementSpendingCents === null
+        ? ''
+        : centsToInput(Math.round(profile.retirementSpendingCents / 12)),
   }
 }
 

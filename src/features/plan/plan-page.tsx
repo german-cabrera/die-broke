@@ -25,6 +25,8 @@ import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
 import { ProfileForm } from './profile-form'
 import { ProjectionCard } from './projection-card'
+import { stopsAtRetirement } from './retirement'
+import { RetirementCard } from './retirement-card'
 import { SpendingForm } from './spending-form'
 
 const ages = (from: number, through: number | null) =>
@@ -59,16 +61,14 @@ export function PlanPage() {
   // last working year (what retirement spending defaults to).
   const working = plan && projection && plan.startAge < plan.retirementAge
   const livingNowCents = working ? projection.rows[0].livingCents : null
-  const lastWorkingCents = working
-    ? (projection.rows.find((row) => row.age === plan.retirementAge - 1)?.livingCents ?? null)
-    : null
+  const lastWorkingRow = working
+    ? projection.rows.find((row) => row.age === plan.retirementAge - 1)
+    : undefined
 
   return (
     <div className="grid gap-6">
       <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
-      {profile !== undefined && (
-        <ProfileForm profile={profile} lastWorkingLivingCents={lastWorkingCents} />
-      )}
+      {profile !== undefined && <ProfileForm profile={profile} />}
       <RecordList
         title="Accounts"
         description="What you have today, and the return you expect from each."
@@ -129,6 +129,16 @@ export function PlanPage() {
           ) : null
         }
       />
+      {profile !== undefined && (
+        <RetirementCard
+          profile={profile}
+          ages={planAges}
+          livingNowCents={livingNowCents}
+          lastWorkingLivingCents={lastWorkingRow?.livingCents ?? null}
+          atRetirementCents={lastWorkingRow?.endCents ?? null}
+          stops={stopsAtRetirement(incomes ?? [], contributions ?? [], accounts ?? [])}
+        />
+      )}
       <RecordList
         title="Other costs"
         description="Costs outside what you live on, like college, a car or a wedding. They're paid on top, from your accounts."
