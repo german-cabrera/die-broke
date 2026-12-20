@@ -61,10 +61,6 @@ export function leftoverAccount(plan: Plan): CountedAccount {
 }
 
 /**
- * The counted accounts' average return, weighted by starting balance. With
- * nothing to weight by, it's the plain average; with no accounts, 0.
- */
-/**
  * What balances grouped by tax would be worth after tax: pre-tax money still
  * owes your flat rate when it comes out; Roth and taxable money don't.
  */
@@ -72,6 +68,10 @@ export function afterTaxCents(byTax: Record<TaxTreatment, number>, taxRate: numb
   return byTax.taxable + byTax.roth + Math.round(byTax.preTax * (1 - taxRate))
 }
 
+/**
+ * The counted accounts' average return, weighted by starting balance. With
+ * nothing to weight by, it's the plain average; with no accounts, 0.
+ */
 export function averageReturn(plan: Plan): number {
   const counted = countedAccounts(plan)
   if (counted.length === 0) return 0
