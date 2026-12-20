@@ -21,7 +21,7 @@ impactOf(plan, experienceId) // the plan with and without one experience
 - **Retirement age:** the first age you're retired. Before it, the engine works out what you live on from your pay and your savings; from it, you live on your retirement spending.
 - **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
 - **Your 401k:** add it under Savings as a share of your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
-- **Roth, brokerage or regular savings:** add them under Savings too, as a share of an income or a fixed amount. They come out of take-home pay.
+- **Roth, brokerage or regular savings:** add them under Savings too, as a share of an income or a fixed amount per month. They come out of take-home pay.
 - **What you live on:** nothing to enter while you work. It's the take-home pay your savings leave, paycheck deductions like health insurance included.
 - **Retirement spending:** what you'll live on each year once retired. Leave it out to keep living on what you did in your last working year.
 - **Other costs:** only things outside what you live on, like college or a car. They're paid on top, from your accounts.
@@ -89,7 +89,7 @@ Tests in `projection.test.ts` run both examples, so this document and the code c
 
 - **Account types and how they're taxed:** cash and brokerage money is already taxed; 401k (or traditional IRA) money is pre-tax, taxed when it comes out; Roth money is never taxed again. Each row reports end balances grouped this way (`endByTaxCents`), so you can see how much of your portfolio is pre-tax.
 - **Your home is left out.** You can't spend it without selling it, so it's never counted or withdrawn.
-- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's the one you choose; without a choice it's your first cash account, then your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
+- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's your first cash account, otherwise your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
 - **The average return** (`expectedReturn`, shown next to spendable) weights each account's return by its starting balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
 
 ## Assumptions, and why
@@ -123,7 +123,7 @@ It also returns a summary:
 
 - **`peak`:** the highest end-of-year balance, and the age it happens at
 - **`depletionAge`:** the first age that ends below zero, or `null` if the money lasts
-- **`floorBreachAge`:** the first age that ends below your floor, or `null`
+- **`floorBreachAge`:** the first age that ends below your floor (the app calls it your safety cushion), or `null`
 - **`endingCents`:** the balance at the end of `endAge`
 - **`onTrack`:** true when no year ends below the floor and the ending meets your target
 

@@ -6,7 +6,7 @@ import { listContributions, saveContribution } from './contributions'
 import { db, LOCAL_USER_ID } from './db'
 import { listExperiences, saveExperience } from './experiences'
 import { deleteIncome, listIncomes, saveIncome } from './incomes'
-import { getProfile, saveProfile, setLeftoverAccount } from './profile'
+import { getProfile, saveProfile } from './profile'
 import type { AccountInput, ProfileInput } from './schemas'
 import { listSpending, saveSpending } from './spending'
 
@@ -20,6 +20,8 @@ const account: AccountInput = {
 const profile: ProfileInput = {
   birthDate: '1991-06-15',
   endAge: 95,
+  retirementAge: 60,
+  retirementSpendingCents: null,
   floorCents: 0,
   targetEndingCents: 0,
   taxRate: 0.22,
@@ -128,6 +130,23 @@ describe('profile', () => {
     expect(await getProfile()).toMatchObject({ endAge: 90 })
   })
 
+  it('stores a retirement age and an optional retirement spending', async () => {
+    await saveProfile({ ...profile, retirementAge: 55, retirementSpendingCents: 5_000_000 })
+    expect(await getProfile()).toMatchObject({
+      retirementAge: 55,
+      retirementSpendingCents: 5_000_000,
+    })
+
+    await saveProfile({ ...profile, retirementSpendingCents: null })
+    expect(await getProfile()).toMatchObject({ retirementAge: 60, retirementSpendingCents: null })
+  })
+
+  it('rejects a retirement age after the end of the plan', async () => {
+    await expect(saveProfile({ ...profile, retirementAge: 96 })).rejects.toThrow(
+      'Retire at or before the end of your plan',
+    )
+  })
+
   it('rejects a birth date that is not YYYY-MM-DD', async () => {
     await expect(saveProfile({ ...profile, birthDate: '06/15/1991' })).rejects.toThrow()
   })
@@ -170,6 +189,20 @@ describe('contributions', () => {
     ])
   })
 
+  it('can end at retirement, like income', async () => {
+    await saveIncome({ name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: null })
+    await saveContribution({
+      accountId: 'a',
+      kind: 'fixed',
+      yearlyCents: 600_000,
+      startAge: 35,
+      endAge: null,
+    })
+
+    expect((await listIncomes())[0].endAge).toBeNull()
+    expect((await listContributions())[0]).toMatchObject({ kind: 'fixed', endAge: null })
+  })
+
   it('rejects a share over 100% and ages out of order', async () => {
     const base = {
       accountId: 'a',
@@ -197,42 +230,5 @@ describe('contributions', () => {
 
     expect((await listContributions()).map((c) => c.kind)).toEqual(['fixed'])
     expect(await listIncomes()).toEqual([])
-  })
-})
-
-describe('leftover account', () => {
-  it('is set and cleared on the profile', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-
-    await setLeftoverAccount(savings)
-    expect((await getProfile())?.leftoverAccountId).toBe(savings)
-
-    await setLeftoverAccount(null)
-    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
-  })
-
-  it('survives saving the profile form', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-    await setLeftoverAccount(savings)
-    await saveProfile({ ...profile, endAge: 90 })
-
-    expect(await getProfile()).toMatchObject({ endAge: 90, leftoverAccountId: savings })
-  })
-
-  it('is cleared when its account is deleted', async () => {
-    await saveProfile(profile)
-    const savings = await saveAccount({ ...account, type: 'cash' })
-    await setLeftoverAccount(savings)
-    await deleteAccount(savings)
-
-    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
-  })
-
-  it('needs a profile and an existing account', async () => {
-    await expect(setLeftoverAccount(null)).rejects.toThrow('Save About you first')
-    await saveProfile(profile)
-    await expect(setLeftoverAccount(crypto.randomUUID())).rejects.toThrow('No account with id')
   })
 })

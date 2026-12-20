@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+
 import { RecordList } from '@/components/record-list'
 import {
   deleteAccount,
@@ -13,20 +15,20 @@ import {
   useSpending,
   type Contribution,
 } from '@/data'
-import { leftoverAccount, UNASSIGNED_CASH_ID } from '@/engine'
-import { formatCents } from '@/lib/money'
+import { runProjection } from '@/engine'
+import { formatCents, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
 import { AccountForm } from './account-form'
 import { ContributionForm } from './contribution-form'
 import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
-import { LeftoverAccountSelect } from './leftover-account-select'
 import { ProfileForm } from './profile-form'
 import { ProjectionCard } from './projection-card'
 import { SpendingForm } from './spending-form'
 
-const ages = (from: number, through: number) => `ages ${from}–${through}`
+const ages = (from: number, through: number | null) =>
+  through === null ? `from ${from} until you retire` : `ages ${from}–${through}`
 
 /** Everything the projection needs, entered and edited in one place. */
 export function PlanPage() {
@@ -37,27 +39,36 @@ export function PlanPage() {
   const contributions = useContributions()
   const experiences = useExperiences()
   const plan = usePlan()
-  const planAges = plan ? { current: plan.startAge, end: plan.endAge } : null
+  const projection = useMemo(() => (plan ? runProjection(plan) : plan), [plan])
+  const planAges = plan
+    ? { current: plan.startAge, retirement: plan.retirementAge, end: plan.endAge }
+    : null
 
   const nameOf = (items: { id: string; name: string }[] | undefined, id: string) =>
     items?.find((item) => item.id === id)?.name ?? 'Deleted'
   const savingsAccounts = accounts?.filter((account) => account.type !== 'home') ?? []
-  const leftoverChoices = savingsAccounts.filter(
-    (account) => account.type === 'cash' || account.type === 'taxable',
-  )
-  const automatic = plan ? leftoverAccount({ ...plan, leftoverAccountId: null }) : null
   const describeSavings = (contribution: Contribution) =>
     contribution.kind === 'fixed'
-      ? `${formatCents(contribution.yearlyCents)} a year, ${ages(contribution.startAge, contribution.endAge)}`
+      ? `${formatCents(Math.round(contribution.yearlyCents / 12))} a month, ${ages(contribution.startAge, contribution.endAge)}`
       : `${fractionToInput(contribution.percent)}% of ${nameOf(incomes, contribution.incomeId)}` +
         (contribution.employerPercent > 0
           ? `, employer adds ${fractionToInput(contribution.employerPercent)}%`
           : '')
 
+  // What you live on, worked out from income and savings: now, and in the
+  // last working year (what retirement spending defaults to).
+  const working = plan && projection && plan.startAge < plan.retirementAge
+  const livingNowCents = working ? projection.rows[0].livingCents : null
+  const lastWorkingCents = working
+    ? (projection.rows.find((row) => row.age === plan.retirementAge - 1)?.livingCents ?? null)
+    : null
+
   return (
     <div className="grid gap-6">
-      <ProjectionCard plan={plan} experiences={experiences} />
-      {profile !== undefined && <ProfileForm profile={profile} />}
+      <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
+      {profile !== undefined && (
+        <ProfileForm profile={profile} lastWorkingLivingCents={lastWorkingCents} />
+      )}
       <RecordList
         title="Accounts"
         description="What you have today, and the return you expect from each."
@@ -107,25 +118,23 @@ export function PlanPage() {
         )}
         onDelete={deleteContribution}
         footer={
-          profile && automatic ? (
-            <LeftoverAccountSelect
-              accounts={leftoverChoices}
-              chosenId={profile.leftoverAccountId}
-              automaticName={
-                automatic.id === UNASSIGNED_CASH_ID
-                  ? 'a new cash account'
-                  : nameOf(accounts, automatic.id)
-              }
-            />
+          livingNowCents !== null && projection?.rows[0].incomeCents ? (
+            <p className="text-sm text-muted-foreground">
+              After tax and savings, that leaves about{' '}
+              <span className="font-medium text-foreground">
+                {formatDollars(Math.round(livingNowCents / 12))} a month
+              </span>{' '}
+              to live on.
+            </p>
           ) : null
         }
       />
       <RecordList
-        title="Spending"
-        description="What you spend each year, in today's dollars."
+        title="Other costs"
+        description="Costs outside what you live on, like college, a car or a wedding. They're paid on top, from your accounts."
         items={spending}
-        emptyText="No spending yet."
-        addLabel="Add spending"
+        emptyText="None yet. What you live on is worked out from your income and savings, so you don't list everyday spending here."
+        addLabel="Add a cost"
         describe={(item) => ({
           primary: item.name,
           secondary: `${spendingKindLabels[item.kind]} · ${formatCents(item.yearlyCents)} a year, ${ages(item.startAge, item.endAge)}`,

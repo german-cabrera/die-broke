@@ -8,7 +8,8 @@ const columns: { label: string; value: (row: YearRow) => number }[] = [
   { label: 'Income', value: (row) => row.incomeCents },
   { label: 'Employer', value: (row) => row.employerContributionsCents },
   { label: 'Taxes', value: (row) => row.taxesCents },
-  { label: 'Spending', value: (row) => row.spendingCents },
+  { label: 'Living', value: (row) => row.livingCents },
+  { label: 'Other costs', value: (row) => row.spendingCents },
   { label: 'Experiences', value: (row) => row.experiencesCents },
   { label: 'Growth', value: (row) => row.growthCents },
   { label: 'End', value: (row) => row.endCents },
@@ -36,8 +37,8 @@ export function YearTable({ rows }: { rows: YearRow[] }) {
     <details className="min-w-0 text-sm">
       <summary className="cursor-pointer text-muted-foreground">Year by year</summary>
       <p className="mt-2 text-xs text-muted-foreground">
-        End = Start + Income + Employer − Taxes − Spending − Experiences + Growth. Saved and
-        Withdrawn move money between your pay and your accounts, so they don't change End.
+        End = Start + Income + Employer − Taxes − Living − Other costs − Experiences + Growth. Saved
+        and Withdrawn move money between your pay and your accounts, so they don't change End.
       </p>
       <div className="mt-2 max-h-96 overflow-auto rounded-md border">
         <table className="w-full text-right whitespace-nowrap tabular-nums">

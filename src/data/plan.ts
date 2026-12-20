@@ -59,7 +59,13 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
   const startAge = ageOn(profile.birthDate, today)
   if (profile.endAge < startAge) return null
 
-  const yearly = (item: Income | Spending) => ({
+  // Only the fields the engine reads, so stored names and timestamps stay here.
+  const yearly = <End extends number | null>(item: {
+    id: string
+    yearlyCents: number
+    startAge: number
+    endAge: End
+  }) => ({
     id: item.id,
     yearlyCents: item.yearlyCents,
     startAge: item.startAge,
@@ -68,10 +74,8 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
   return {
     startAge,
     endAge: profile.endAge,
-    // Until the profile stores a retirement age: retired from now, with your
-    // spending lines as everything you live on, as before savings-first.
-    retirementAge: startAge,
-    retirementSpendingCents: 0,
+    retirementAge: profile.retirementAge,
+    retirementSpendingCents: profile.retirementSpendingCents,
     floorCents: profile.floorCents,
     targetEndingCents: profile.targetEndingCents,
     taxRate: profile.taxRate,
@@ -100,7 +104,6 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
             employerPercent: c.employerPercent,
           },
     ),
-    leftoverAccountId: profile.leftoverAccountId ?? null,
     incomes: records.incomes.map(yearly),
     spending: records.spending.map(yearly),
     experiences: records.experiences.flatMap((e) =>

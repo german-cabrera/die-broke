@@ -7,7 +7,7 @@ export { deleteContribution, saveContribution, useContributions } from './contri
 export { deleteExperience, saveExperience, useExperiences } from './experiences'
 export { deleteIncome, saveIncome, useIncomes } from './incomes'
 export { ageOn, usePlan } from './plan'
-export { saveProfile, setLeftoverAccount, useProfile } from './profile'
+export { saveProfile, useProfile } from './profile'
 export { deleteSpending, saveSpending, useSpending } from './spending'
 // Input schemas, so forms validate with the same rules as storage.
 export {

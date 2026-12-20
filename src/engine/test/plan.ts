@@ -17,7 +17,6 @@ export function makePlan(overrides: Partial<Plan> = {}): Plan {
     taxRate: 0,
     accounts: [],
     contributions: [],
-    leftoverAccountId: null,
     incomes: [],
     spending: [],
     experiences: [],

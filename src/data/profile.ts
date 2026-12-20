@@ -19,24 +19,6 @@ export function saveProfile(input: ProfileInput): Promise<string> {
   })
 }
 
-/**
- * Chooses where leftover take-home pay goes; null goes back to the default
- * (the first cash account, then the first brokerage account). Needs a profile.
- */
-export function setLeftoverAccount(accountId: string | null): Promise<void> {
-  return db.transaction('rw', [db.profiles, db.accounts], async () => {
-    const profile = await getProfile()
-    if (!profile) throw new Error('Save About you first')
-    if (accountId !== null && !(await db.accounts.get(accountId))) {
-      throw new Error(`No account with id ${accountId}`)
-    }
-    await db.profiles.update(profile.id, {
-      leftoverAccountId: accountId ?? undefined,
-      updatedAt: new Date().toISOString(),
-    })
-  })
-}
-
 /** undefined while loading, null when there's no profile yet. */
 export function useProfile(): Profile | null | undefined {
   return useLiveQuery(async () => (await getProfile()) ?? null)

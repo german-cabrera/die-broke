@@ -19,6 +19,8 @@ const profile: Profile = {
   id: 'profile',
   birthDate: '1991-06-15',
   endAge: 95,
+  retirementAge: 56,
+  retirementSpendingCents: null,
   floorCents: 1_000_000,
   targetEndingCents: 0,
   taxRate: 0.22,
@@ -53,11 +55,12 @@ const records: PlanRecords = {
       kind: 'fixed',
       yearlyCents: 100_000,
       startAge: 40,
-      endAge: 45,
+      endAge: null,
     },
   ],
   incomes: [
-    { ...stamps, id: 'i1', name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: 55 },
+    { ...stamps, id: 'i1', name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: null },
+    { ...stamps, id: 'i2', name: 'Pension', yearlyCents: 2_000_000, startAge: 65, endAge: 95 },
   ],
   spending: [
     {
@@ -96,8 +99,8 @@ describe('buildPlan', () => {
     expect(buildPlan(records, today)).toEqual({
       startAge: 35,
       endAge: 95,
-      retirementAge: 35,
-      retirementSpendingCents: 0,
+      retirementAge: 56,
+      retirementSpendingCents: null,
       floorCents: 1_000_000,
       targetEndingCents: 0,
       taxRate: 0.22,
@@ -117,20 +120,16 @@ describe('buildPlan', () => {
           kind: 'fixed',
           yearlyCents: 100_000,
           startAge: 40,
-          endAge: 45,
+          endAge: null,
         },
       ],
-      leftoverAccountId: null,
-      incomes: [{ id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: 55 }],
+      incomes: [
+        { id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: null },
+        { id: 'i2', yearlyCents: 2_000_000, startAge: 65, endAge: 95 },
+      ],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
       experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],
     })
-  })
-
-  it('passes on the chosen leftover account', () => {
-    const plan = buildPlan({ ...records, profile: { ...profile, leftoverAccountId: 'a1' } }, today)
-
-    expect(plan?.leftoverAccountId).toBe('a1')
   })
 
   it('is null without a profile', () => {
@@ -151,6 +150,8 @@ describe('loadPlanRecords', () => {
     await saveProfile({
       birthDate: '1991-06-15',
       endAge: 95,
+      retirementAge: 60,
+      retirementSpendingCents: null,
       floorCents: 0,
       targetEndingCents: 0,
       taxRate: 0.2,

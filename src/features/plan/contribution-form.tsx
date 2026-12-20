@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
-import { Field, FormButtons, FormError, TextField } from '@/components/field'
+import { CheckboxField, Field, FormButtons, FormError, TextField } from '@/components/field'
 import { SelectField } from '@/components/select-field'
 import { Button } from '@/components/ui/button'
 import {
@@ -51,6 +51,7 @@ export function ContributionForm({
     defaultValues: contributionFormValues(contribution, { accounts, incomes, ages }),
   })
   const kind = useWatch({ control, name: 'kind' })
+  const untilRetirement = useWatch({ control, name: 'untilRetirement' })
   const accountId = useWatch({ control, name: 'accountId' })
   const into = accounts.find((account) => account.id === accountId)
 
@@ -142,27 +143,42 @@ export function ContributionForm({
         ) : (
           <>
             <TextField
-              id={`${id}-yearly`}
-              label="Per year ($)"
+              id={`${id}-monthly`}
+              label="Per month ($)"
               inputMode="decimal"
-              placeholder="6,500"
-              error={errors.yearly?.message}
-              {...register('yearly')}
+              placeholder="500"
+              error={errors.monthly?.message}
+              {...register('monthly')}
             />
             <div className="grid grid-cols-2 gap-4">
               <TextField
                 id={`${id}-startAge`}
-                label="From age"
+                label="Start age"
                 inputMode="numeric"
                 error={errors.startAge?.message}
                 {...register('startAge')}
               />
-              <TextField
-                id={`${id}-endAge`}
-                label="Through age"
-                inputMode="numeric"
-                error={errors.endAge?.message}
-                {...register('endAge')}
+              {untilRetirement ? (
+                <Field id={`${id}-endAge`} label="End age">
+                  <p className="py-1.5 text-sm text-muted-foreground">
+                    {ages ? `When you retire, at ${ages.retirement}` : 'When you retire'}
+                  </p>
+                </Field>
+              ) : (
+                <TextField
+                  id={`${id}-endAge`}
+                  label="End age"
+                  inputMode="numeric"
+                  error={errors.endAge?.message}
+                  {...register('endAge')}
+                />
+              )}
+            </div>
+            <div className="sm:col-span-2">
+              <CheckboxField
+                id={`${id}-untilRetirement`}
+                label="Stops when I retire"
+                {...register('untilRetirement')}
               />
             </div>
           </>

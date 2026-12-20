@@ -9,18 +9,10 @@ const accounts = repository(db.accounts, accountInputSchema)
 export const listAccounts = accounts.list
 export const saveAccount = accounts.save
 
-/**
- * Deletes an account with the contributions into it, and stops using it as
- * the leftover account. All or nothing, in one transaction.
- */
+/** Deletes an account with the contributions into it. All or nothing, in one transaction. */
 export function deleteAccount(id: string): Promise<void> {
-  return db.transaction('rw', [db.accounts, db.contributions, db.profiles], async () => {
+  return db.transaction('rw', [db.accounts, db.contributions], async () => {
     await db.contributions.where('accountId').equals(id).delete()
-    await db.profiles
-      .filter((profile) => profile.leftoverAccountId === id)
-      .modify((profile) => {
-        delete profile.leftoverAccountId
-      })
     await db.accounts.delete(id)
   })
 }

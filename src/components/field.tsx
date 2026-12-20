@@ -57,6 +57,23 @@ export function TextField({ id, label, hint, error, ...inputProps }: TextFieldPr
   )
 }
 
+type CheckboxFieldProps = Omit<ComponentProps<'input'>, 'type'> & {
+  id: string
+  label: string
+}
+
+/** A checkbox with its label beside it. Spread react-hook-form's register() into it. */
+export function CheckboxField({ id, label, ...inputProps }: CheckboxFieldProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <input id={id} type="checkbox" className="size-4 accent-primary" {...inputProps} />
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+    </div>
+  )
+}
+
 /** A form-wide error, such as a failed save. */
 export function FormError({ message }: { message?: string }) {
   if (!message) return null
