@@ -78,10 +78,12 @@ src/
 
 ## Data model
 
-- **profile:** birth date, end age, age your high-energy years end, floor, target ending balance, tax rate
-- **accounts:** type (cash, taxable, 401k, Roth, home), balance, expected return
-- **income:** salary, Social Security, pension; each with a start and end age
-- **spending:** baseline survival cost plus lifestyle spending, which can change over time
+The Zod schemas in `src/data/schemas.ts` define every record, and every write is checked against them. Each record also has `id`, `userId`, `createdAt` and `updatedAt`.
+
+- **profile** (one per user): birth date, end age, floor, target ending balance, tax rate. The age your high-energy years end arrives with milestone 4.
+- **accounts:** name, type (cash, taxable, 401k, Roth, home), balance, expected return
+- **income:** name, yearly amount before tax, start age, end age (salary, Social Security, pension)
+- **spending:** name, kind (survival or lifestyle), yearly amount, start age, end age
 - **buckets:** name, start age, end age
 - **experiences:** title, cost, one-off or recurring, bucket or target age, physical intensity (1–5), people, priority, status, rating
 - **scenarios:** a name plus its changes, stored as JSON
