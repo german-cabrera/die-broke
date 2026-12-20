@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCents, parseDollars } from './money'
+import { centsToInput, formatCents, parseDollars } from './money'
 
 describe('parseDollars', () => {
   it.each([
@@ -31,5 +31,23 @@ describe('formatCents', () => {
 
   it('shows the cents otherwise', () => {
     expect(formatCents(8050)).toBe('$80.50')
+  })
+})
+
+describe('centsToInput', () => {
+  it.each([
+    [450_000, '4500'],
+    [8_050, '80.50'],
+    [5, '0.05'],
+    [0, '0'],
+    [123_456_789_012_345, '1234567890123.45'],
+  ])('shows %j as %j', (cents, expected) => {
+    expect(centsToInput(cents)).toBe(expected)
+  })
+
+  it('round-trips with parseDollars', () => {
+    for (const cents of [0, 5, 8_050, 450_000, 99_999_999]) {
+      expect(parseDollars(centsToInput(cents))).toBe(cents)
+    }
   })
 })
