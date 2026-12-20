@@ -1,6 +1,6 @@
 # Projection engine
 
-The engine turns a plan (your money, income, spending and experiences) into a year-by-year projection, and answers two questions on top of it: how much more could I spend, and what does one experience really cost? It lives in `src/engine`, and it's pure TypeScript: no screens, storage or network, and the same inputs always give the same outputs.
+The engine turns a plan (your accounts, contributions, income, spending and experiences) into a year-by-year projection, and answers two questions on top of it: how much more could I spend, and what does one experience really cost? It lives in `src/engine`, and it's pure TypeScript: no screens, storage or network, and the same inputs always give the same outputs.
 
 ```ts
 runProjection(plan) // yearly rows + summary
@@ -19,57 +19,84 @@ impactOf(plan, experienceId) // the plan with and without one experience
 
 - **Income:** gross, before tax and anything else comes out of your paycheck.
 - **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
-- **Paycheck deductions** other than tax and your 401k, like health insurance: count them as spending.
-- **Your own 401k contributions:** don't enter them. Whatever's left after spending is saved, so they're already counted.
-- **An employer 401k match:** add it as an income stream. Taxing it at your rate is right under a flat rate, because that money is taxed when you withdraw it.
+- **Your 401k:** enter it as a contribution from your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
+- **Roth, brokerage or regular savings:** enter them as contributions too, a share of an income or a fixed yearly amount. They come out of take-home pay.
+- **Paycheck deductions** other than tax and retirement contributions, like health insurance: count them as spending.
 
 A rate measured during your working years overstates tax in retirement. The standard deduction covers more of a smaller income, and FICA doesn't apply to pensions or Social Security. So until the engine models taxes properly, retirement results lean slightly conservative.
 
 ## One year
 
-Every year follows the same four lines:
+Each account is tracked separately. Every year follows the same steps:
 
 ```
-tax     = round(income × taxRate)
-net     = income − tax − spending − experiences
-growth  = round(max(start + net / 2, 0) × return)
-end     = start + net + growth
+pre-tax    = your contributions to 401k accounts
+post-tax   = your contributions to every other account
+tax        = round(max(income − pre-tax, 0) × taxRate)
+leftover   = income − pre-tax − tax − post-tax − spending − experiences
 ```
+
+- **Contributions** go into their accounts, with any employer match on top.
+- **A positive leftover** goes to your leftover account.
+- **A negative leftover** is a shortfall, withdrawn from your accounts in order: cash, then brokerage, then 401k, then Roth. 401k money is taxed as it comes out, so it takes `needed ÷ (1 − taxRate)` to net what's needed, and the difference counts as tax. Whatever no account can cover takes the leftover account below zero.
+- **Each account grows** at its own return: `growth = round(max(start + flows / 2, 0) × return)`, where flows is everything put into or taken out of that account this year.
 
 The next year starts where this one ended. Each amount is rounded to the cent as it's computed, so every row adds up exactly.
 
-**A worked year.** At 35 you have $250,000 earning 5%, a $90,000 salary taxed at 22%, $45,000 of spending, and an $8,000 trip:
+**A worked year.** At 35 you have $250,000 in a brokerage account earning 5%, a $90,000 salary taxed at 22%, $45,000 of spending, and an $8,000 trip. With no contributions and no cash account, the leftover goes to the brokerage account:
 
 ```
-tax     = 90,000 × 0.22                    = 19,800
-net     = 90,000 − 19,800 − 45,000 − 8,000 = 17,200
-growth  = (250,000 + 17,200 / 2) × 0.05    = 12,930
-end     = 250,000 + 17,200 + 12,930        = 280,130
+tax       = 90,000 × 0.22                    = 19,800
+leftover  = 90,000 − 19,800 − 45,000 − 8,000 = 17,200
+growth    = (250,000 + 17,200 / 2) × 0.05    = 12,930
+end       = 250,000 + 17,200 + 12,930        = 280,130
 ```
 
-A test in `projection.test.ts` runs this exact example, so this document and the code can't drift apart.
+**The same year with a 401k.** Now you put 10% of your salary into a new 401k earning 5%, and your employer adds 4%:
 
-## The starting portfolio
+```
+pre-tax    = 90,000 × 0.10                          =  9,000
+employer   = 90,000 × 0.04                          =  3,600
+tax        = (90,000 − 9,000) × 0.22                = 17,820
+leftover   = 90,000 − 9,000 − 17,820 − 45,000 − 8,000 = 10,180
 
-All accounts are pooled into one balance with one return:
+brokerage  = 250,000 + 10,180 + (250,000 + 10,180 / 2) × 0.05 = 272,934.50
+401k       = 12,600 + (12,600 / 2) × 0.05                     =  12,915.00
+end        = 272,934.50 + 12,915.00                           = 285,849.50
+```
 
-- **Your home is left out.** You can't spend it without selling it.
-- **401k balances count after tax.** That tax is still owed, so $100,000 in a 401k at a 25% rate counts as $75,000.
-- **The return is a weighted average**, each account weighted by its after-tax balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
+That's $5,719.50 more than without the 401k: the $3,600 match, $1,980 of tax not paid this year, and the growth on both. The $12,915 in the 401k is pre-tax money: its tax is paid when it comes out.
+
+Tests in `projection.test.ts` run both examples, so this document and the code can't drift apart.
+
+## Accounts
+
+- **Account types and how they're taxed:** cash and brokerage money is already taxed; 401k (or traditional IRA) money is pre-tax, taxed when it comes out; Roth money is never taxed again. Each row reports end balances grouped this way (`endByTaxCents`), so you can see how much of your portfolio is pre-tax.
+- **Your home is left out.** You can't spend it without selling it, so it's never counted or withdrawn.
+- **The leftover account** is the one you choose. Without a choice it's your first cash account, then your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
+- **The average return** (`expectedReturn`, shown next to spendable) weights each account's return by its starting balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
 
 ## Assumptions, and why
 
-- **Saving is cash flow, not contributions.** Whatever is left after tax, spending and experiences is saved, and a shortfall is withdrawn. You can't save money you don't have, and retiring is simply your salary ending. This needs fewer inputs than a contribution amount for each account.
-- **Cash flows happen through the year.** Growth is earned on the start-of-year balance plus half the year's cash flow. Counting it all at the start of the year overstates growth for savers, and counting it all at the end overstates it for retirees, so the middle is the honest default.
-- **Income is taxed once, at one flat rate.** With a flat rate, paying tax when money is earned or when it's withdrawn comes out the same: a 401k gives `S × growth × (1 − t)`, and paying the tax up front gives `S × (1 − t) × growth`. So the engine taxes income as it's earned and doesn't tax withdrawals again. Existing 401k balances are the exception, since their tax is still owed (see above).
+- **Contributions are explicit, and the leftover is saved too.** You choose what goes into each account, which is how paychecks and savings plans actually work. Whatever take-home pay is left after that, and after spending, goes to the leftover account rather than vanishing. Retiring is still simply your salary ending: its contributions stop with it.
+- **A fixed withdrawal order.** Already-taxed money first, Roth last, which is the conventional default and keeps the tax-free money growing longest.
+- **Cash flows happen through the year.** Growth is earned on the start-of-year balance plus half the year's flows. Counting it all at the start of the year overstates growth for savers, and counting it all at the end overstates it for retirees, so the middle is the honest default.
+- **One flat tax rate, on income and on 401k withdrawals.** Pre-tax contributions lower the income it applies to. With a flat rate, a 401k and a Roth still end up worth the same: `S × growth × (1 − t)` either way. What changes is when the tax shows up, which is why pre-tax balances are reported separately.
+- **Employer money is added untaxed.** In a 401k it's taxed when it comes out. A match into a Roth account is never taxed, which is slightly optimistic, but rare.
 - **A negative balance earns nothing.** The engine doesn't model debt. A balance below zero is a warning that the plan runs short, and by how much.
 
 ## Outputs
 
-`runProjection` returns one row per year:
+`runProjection` returns one row per year, totalled across your counted accounts:
 
-- `age`, `startCents`, `growthCents`, `incomeCents`, `taxesCents`, `spendingCents`, `experiencesCents`, `endCents`
+- `age`, `startCents`, `incomeCents`, `taxesCents`, `spendingCents`, `experiencesCents`, `growthCents`, `endCents`
+- `preTaxContributionsCents`, `postTaxContributionsCents`, `employerContributionsCents`
+- `leftoverCents`: positive is saved, negative is a shortfall
+- `withdrawalsCents`: taken out of accounts to cover a shortfall, including the tax on 401k money
+- `accountEndCents`: each account's end balance, by id; `endByTaxCents`: end balances as pre-tax, Roth and taxable
 - `extraSpendingCents`: hypothetical extra spending, used by the spendable search; 0 in a normal run
+
+Every row satisfies `end = start + growth + income + employer − taxes − spending − experiences − extra`. Your own contributions and withdrawals only move money between your pay and your accounts.
 
 It also returns a summary:
 
@@ -78,6 +105,8 @@ It also returns a summary:
 - **`floorBreachAge`:** the first age that ends below your floor, or `null`
 - **`endingCents`:** the balance at the end of `endAge`
 - **`onTrack`:** true when no year ends below the floor and the ending meets your target
+
+Balances, the floor and the target all count pre-tax money in full, before the tax it still owes.
 
 ## Spendable
 
@@ -100,30 +129,31 @@ For example, $30,000 with no growth over three years gives $10,000 a year, or $3
 ## Limitations
 
 - **Returns are fixed.** Real markets vary, and a bad decade early in retirement hurts more than the average suggests. Monte Carlo (many runs with random returns) is planned.
-- **Taxes are one flat rate.** Deductions only count through the rate you measured, so changes to them (or to your income, as in retirement) aren't reflected. There are no brackets, required withdrawals, capital gains or Social Security rules, and a Roth and a 401k behave the same.
-- **There's one portfolio.** There's no withdrawal order between accounts and no early-withdrawal penalties.
+- **Taxes are one flat rate.** Deductions only count through the rate you measured, so changes to them (or to your income, as in retirement) aren't reflected. There are no brackets, capital gains, tax on brokerage growth or Social Security rules, so a Roth and a 401k end up worth the same.
+- **No retirement-account rules yet:** no 10% penalty for withdrawing before 59½, no contribution limits and no required minimum withdrawals.
+- **The withdrawal order is fixed,** and the floor and target don't yet subtract the tax pre-tax money still owes.
 - **The home never becomes money,** even if you'd sell or downsize.
 - **Everything inflates equally.** Healthcare that rises faster than inflation, for example, isn't modeled.
 - **Steps are yearly,** with no annuities, Social Security claiming choices or gifting.
 
 ## Checking it against a spreadsheet
 
-To compare with a spreadsheet you trust, make one row per age with these columns, in dollars:
+For a plan with one account and no contributions, make one row per age with these columns, in dollars:
 
 ```
-Age | Start | Income | Tax | Spending | Experiences | Net | Growth | End
-Tax    = ROUND(Income * TaxRate, 2)
-Net    = Income - Tax - Spending - Experiences
-Growth = ROUND(MAX(Start + Net / 2, 0) * Return, 2)
-End    = Start + Net + Growth          (next row's Start = this row's End)
+Age | Start | Income | Tax | Spending | Experiences | Leftover | Growth | End
+Tax      = ROUND(Income * TaxRate, 2)
+Leftover = Income - Tax - Spending - Experiences
+Growth   = ROUND(MAX(Start + Leftover / 2, 0) * Return, 2)
+End      = Start + Leftover + Growth          (next row's Start = this row's End)
 ```
 
-If the numbers match, add that plan as a test in `src/engine` so it stays checked.
+With more accounts, give each account its own Start, Flows, Growth and End columns, using the steps in [One year](#one-year). The app's year-by-year table shows the totals to compare against. If the numbers match, add that plan as a test in `src/engine` so it stays checked.
 
 ## Code map
 
 - `types.ts`: the plan, rows and summary types
-- `projection.ts`: `runProjection`, `poolAccounts`
+- `projection.ts`: `runProjection`, `leftoverAccount`, `averageReturn`
 - `spendable.ts`: the spendable search
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only

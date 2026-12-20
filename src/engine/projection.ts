@@ -1,4 +1,14 @@
-import type { Account, Plan, Projection, ProjectionSummary, YearlyAmount, YearRow } from './types'
+import type {
+  Account,
+  AccountType,
+  Contribution,
+  Plan,
+  Projection,
+  ProjectionSummary,
+  TaxTreatment,
+  YearlyAmount,
+  YearRow,
+} from './types'
 
 export interface ProjectionOptions {
   /** Added to spending in every year. Negative adds money instead. */
@@ -7,52 +17,140 @@ export interface ProjectionOptions {
   extraFirstYearCents?: number
 }
 
-/**
- * What an account contributes to spendable money. A home isn't spendable,
- * and 401k money still owes tax, so it counts at (1 - taxRate).
- */
-function afterTaxCents(account: Account, taxRate: number): number {
-  if (account.type === 'home') return 0
-  if (account.type === '401k') return Math.round(account.balanceCents * (1 - taxRate))
-  return account.balanceCents
+/** The id of the cash account the engine adds when the plan has nowhere to put leftover money. */
+export const UNASSIGNED_CASH_ID = 'unassigned-cash'
+
+const taxTreatment: Record<Exclude<AccountType, 'home'>, TaxTreatment> = {
+  cash: 'taxable',
+  taxable: 'taxable',
+  '401k': 'preTax',
+  roth: 'roth',
+}
+
+/** Shortfalls are covered in this order: already-taxed money first, Roth last. */
+const withdrawalOrder: AccountType[] = ['cash', 'taxable', '401k', 'roth']
+
+/** An account the projection counts: anything but the home, which isn't money you can spend. */
+type CountedAccount = Account & { type: Exclude<AccountType, 'home'> }
+
+function isCounted(account: Account): account is CountedAccount {
+  return account.type !== 'home'
+}
+
+function countedAccounts(plan: Plan): CountedAccount[] {
+  return plan.accounts.filter(isCounted)
 }
 
 /**
- * Pools the accounts into one starting balance and one yearly return, each
- * account's return weighted by its after-tax balance. With nothing to weight
- * by, the return is the plain average.
+ * Where leftover take-home pay goes: the chosen account if it's counted,
+ * otherwise the first cash account, otherwise the first brokerage account.
+ * With none of those, the engine adds an empty cash account earning 0%.
  */
-export function poolAccounts(plan: Plan): { balanceCents: number; expectedReturn: number } {
-  const pooled = plan.accounts
-    .filter((account) => account.type !== 'home')
-    .map((account) => ({
-      cents: afterTaxCents(account, plan.taxRate),
-      rate: account.expectedReturn,
-    }))
-  if (pooled.length === 0) return { balanceCents: 0, expectedReturn: 0 }
-
-  const balanceCents = pooled.reduce((sum, p) => sum + p.cents, 0)
-  const expectedReturn =
-    balanceCents > 0
-      ? pooled.reduce((sum, p) => sum + p.rate * p.cents, 0) / balanceCents
-      : pooled.reduce((sum, p) => sum + p.rate, 0) / pooled.length
-  return { balanceCents, expectedReturn }
-}
-
-function totalAt(age: number, amounts: YearlyAmount[]): number {
-  return amounts.reduce(
-    (sum, a) => (age >= a.startAge && age <= a.endAge ? sum + a.yearlyCents : sum),
-    0,
+export function leftoverAccount(plan: Plan): CountedAccount {
+  const counted = countedAccounts(plan)
+  return (
+    counted.find((a) => a.id === plan.leftoverAccountId) ??
+    counted.find((a) => a.type === 'cash') ??
+    counted.find((a) => a.type === 'taxable') ?? {
+      id: UNASSIGNED_CASH_ID,
+      type: 'cash',
+      balanceCents: 0,
+      expectedReturn: 0,
+    }
   )
 }
 
 /**
- * Projects the plan year by year, from startAge through endAge.
+ * The counted accounts' average return, weighted by starting balance. With
+ * nothing to weight by, it's the plain average; with no accounts, 0.
+ */
+export function averageReturn(plan: Plan): number {
+  const counted = countedAccounts(plan)
+  if (counted.length === 0) return 0
+  const total = counted.reduce((sum, a) => sum + a.balanceCents, 0)
+  return total > 0
+    ? counted.reduce((sum, a) => sum + a.expectedReturn * a.balanceCents, 0) / total
+    : counted.reduce((sum, a) => sum + a.expectedReturn, 0) / counted.length
+}
+
+function isActive(age: number, range: { startAge: number; endAge: number }): boolean {
+  return age >= range.startAge && age <= range.endAge
+}
+
+function totalAt(age: number, amounts: YearlyAmount[]): number {
+  return amounts.reduce((sum, a) => (isActive(age, a) ? sum + a.yearlyCents : sum), 0)
+}
+
+/** What you and your employer put in through one contribution at this age. */
+function contributionAt(contribution: Contribution, age: number, incomes: YearlyAmount[]) {
+  if (contribution.kind === 'fixed') {
+    return {
+      ownCents: isActive(age, contribution) ? contribution.yearlyCents : 0,
+      employerCents: 0,
+    }
+  }
+  const income = incomes.find((i) => i.id === contribution.incomeId)
+  if (!income || !isActive(age, income)) return { ownCents: 0, employerCents: 0 }
+  return {
+    ownCents: Math.round(income.yearlyCents * contribution.percent),
+    employerCents: Math.round(income.yearlyCents * contribution.employerPercent),
+  }
+}
+
+/**
+ * Takes neededCents out of the accounts in withdrawal order, without taking
+ * any account below zero. 401k money is taxed as it comes out, so more is
+ * withdrawn to net the same amount. Adds the withdrawals to flows, and
+ * returns the gross withdrawn, the tax on it, and anything still uncovered.
+ */
+function withdraw(
+  neededCents: number,
+  accounts: CountedAccount[],
+  balances: Map<string, number>,
+  flows: Map<string, number>,
+  taxRate: number,
+) {
+  let remaining = neededCents
+  let withdrawnCents = 0
+  let taxCents = 0
+  for (const type of withdrawalOrder) {
+    for (const account of accounts.filter((a) => a.type === type)) {
+      if (remaining === 0) break
+      const flow = flows.get(account.id) ?? 0
+      const available = Math.max((balances.get(account.id) ?? 0) + flow, 0)
+      if (available === 0) continue
+      let gross: number
+      let net: number
+      if (type === '401k') {
+        const grossNeeded = Math.round(remaining / (1 - taxRate))
+        gross = Math.min(grossNeeded, available)
+        net = gross === grossNeeded ? remaining : gross - Math.round(gross * taxRate)
+      } else {
+        gross = Math.min(remaining, available)
+        net = gross
+      }
+      flows.set(account.id, flow - gross)
+      withdrawnCents += gross
+      taxCents += gross - net
+      remaining -= net
+    }
+  }
+  return { withdrawnCents, taxCents, uncoveredCents: remaining }
+}
+
+/**
+ * Projects the plan year by year, from startAge through endAge, tracking
+ * each account separately. Each year:
  *
- * Cash flow: each year's income minus tax, spending and experiences is added
- * to the portfolio if positive and withdrawn if negative. Cash flows are
- * spread through the year, so returns are earned on the start-of-year
- * balance plus half the year's cash flow. A negative balance earns nothing.
+ * 1. Contributions: yours into a 401k come out of pay before tax; yours into
+ *    other accounts come out of take-home pay. Employer money is added on top.
+ * 2. Income minus pre-tax contributions is taxed at the flat rate.
+ * 3. Take-home pay minus your other contributions, spending and experiences
+ *    is the leftover. A surplus goes to the leftover account. A shortfall is
+ *    withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then
+ *    Roth. What no account can cover takes the leftover account below zero.
+ * 4. Each account earns its own return on its start-of-year balance plus
+ *    half the year's flows into or out of it. A negative balance earns nothing.
  */
 export function runProjection(plan: Plan, options: ProjectionOptions = {}): Projection {
   if (
@@ -63,37 +161,100 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     throw new RangeError(`Invalid ages: startAge ${plan.startAge}, endAge ${plan.endAge}`)
   }
   const { extraEveryYearCents = 0, extraFirstYearCents = 0 } = options
-  const { balanceCents, expectedReturn } = poolAccounts(plan)
+
+  const leftover = leftoverAccount(plan)
+  const counted = countedAccounts(plan)
+  const accounts = counted.some((a) => a.id === leftover.id) ? counted : [...counted, leftover]
+  const byId = new Map(accounts.map((a) => [a.id, a]))
+  const balances = new Map(accounts.map((a) => [a.id, a.balanceCents]))
+  const sum = (values: Iterable<number>) => [...values].reduce((total, v) => total + v, 0)
 
   const rows: YearRow[] = []
-  let balance = balanceCents
   for (let age = plan.startAge; age <= plan.endAge; age++) {
+    const startCents = sum(balances.values())
+    const flows = new Map(accounts.map((a) => [a.id, 0]))
+    const add = (id: string, cents: number) => flows.set(id, (flows.get(id) ?? 0) + cents)
+
+    // 1. Contributions. Ones into a home or a missing account are ignored.
+    let preTaxContributionsCents = 0
+    let postTaxContributionsCents = 0
+    let employerContributionsCents = 0
+    for (const contribution of plan.contributions) {
+      const account = byId.get(contribution.accountId)
+      if (!account) continue
+      const { ownCents, employerCents } = contributionAt(contribution, age, plan.incomes)
+      if (account.type === '401k') preTaxContributionsCents += ownCents
+      else postTaxContributionsCents += ownCents
+      employerContributionsCents += employerCents
+      add(account.id, ownCents + employerCents)
+    }
+
+    // 2. Tax on income, after pre-tax contributions.
     const incomeCents = totalAt(age, plan.incomes)
-    const taxesCents = Math.round(incomeCents * plan.taxRate)
+    const incomeTaxCents = Math.round(
+      Math.max(incomeCents - preTaxContributionsCents, 0) * plan.taxRate,
+    )
+
+    // 3. The leftover: saved if positive, withdrawn if negative.
     const spendingCents = totalAt(age, plan.spending)
     const experiencesCents = totalAt(age, plan.experiences)
     const extraSpendingCents =
       extraEveryYearCents + (age === plan.startAge ? extraFirstYearCents : 0)
-    const netCents =
-      incomeCents - taxesCents - spendingCents - experiencesCents - extraSpendingCents
-    const growthCents = Math.round(Math.max(balance + netCents / 2, 0) * expectedReturn)
-    const endCents = balance + netCents + growthCents
+    const leftoverCents =
+      incomeCents -
+      preTaxContributionsCents -
+      incomeTaxCents -
+      postTaxContributionsCents -
+      spendingCents -
+      experiencesCents -
+      extraSpendingCents
+    let withdrawalsCents = 0
+    let withdrawalTaxCents = 0
+    if (leftoverCents >= 0) {
+      add(leftover.id, leftoverCents)
+    } else {
+      const result = withdraw(-leftoverCents, accounts, balances, flows, plan.taxRate)
+      withdrawalsCents = result.withdrawnCents + result.uncoveredCents
+      withdrawalTaxCents = result.taxCents
+      add(leftover.id, -result.uncoveredCents)
+    }
+
+    // 4. Growth, and the new balances.
+    let growthCents = 0
+    const accountEndCents: Record<string, number> = {}
+    const endByTaxCents: Record<TaxTreatment, number> = { preTax: 0, roth: 0, taxable: 0 }
+    for (const account of accounts) {
+      const start = balances.get(account.id) ?? 0
+      const flow = flows.get(account.id) ?? 0
+      const growth = Math.round(Math.max(start + flow / 2, 0) * account.expectedReturn)
+      const end = start + flow + growth
+      growthCents += growth
+      accountEndCents[account.id] = end
+      endByTaxCents[taxTreatment[account.type]] += end
+      balances.set(account.id, end)
+    }
 
     rows.push({
       age,
-      startCents: balance,
-      growthCents,
+      startCents,
       incomeCents,
-      taxesCents,
+      preTaxContributionsCents,
+      postTaxContributionsCents,
+      employerContributionsCents,
+      taxesCents: incomeTaxCents + withdrawalTaxCents,
       spendingCents,
       experiencesCents,
       extraSpendingCents,
-      endCents,
+      leftoverCents,
+      withdrawalsCents,
+      growthCents,
+      endCents: sum(balances.values()),
+      accountEndCents,
+      endByTaxCents,
     })
-    balance = endCents
   }
 
-  return { expectedReturn, rows, summary: summarize(plan, rows) }
+  return { expectedReturn: averageReturn(plan), rows, summary: summarize(plan, rows) }
 }
 
 function summarize(plan: Plan, rows: YearRow[]): ProjectionSummary {

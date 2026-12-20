@@ -69,14 +69,15 @@ src/
 
 `src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out. The full model, with formulas, a worked example and its limitations, is in **[docs/engine.md](docs/engine.md)**.
 
-- **Cash flow:** each year, income minus tax, spending and experiences is saved if positive and withdrawn if negative. Retiring is simply your salary ending.
-- **One portfolio:** all accounts except your home are pooled, with each account's return weighted by its balance. 401k balances count after tax, since that tax is still owed.
-- **Timing:** year by year from your current age to your end age. Returns are earned on the start-of-year balance plus half the year's cash flow, and a negative balance earns nothing.
-- **Taxes:** one flat effective rate on income. With a flat rate, paying tax when money is earned or when it's withdrawn comes out the same, so withdrawals aren't taxed again.
+- **Accounts:** each account is tracked separately and grows at its own return. Your home isn't counted. Balances are also reported as pre-tax (401k), Roth and taxable.
+- **Contributions:** a share of an income (a 401k with an employer match, say) or a fixed yearly amount. 401k contributions come out of pay before tax; the rest come out of take-home pay. Retiring is simply your salary ending, and its contributions with it.
+- **Cash flow:** take-home pay left after contributions, spending and experiences goes to your leftover account (checking by default). A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then Roth.
+- **Timing:** year by year from your current age to your end age. Returns are earned on each account's start-of-year balance plus half the year's flows, and a negative balance earns nothing.
+- **Taxes:** one flat effective rate, on income after pre-tax contributions and on 401k withdrawals.
 - **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the floor, and the ending balance.
 - **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the floor and ends at or above the target. Negative means you'd need to cut.
 - **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
-- **Later:** Monte Carlo in a Web Worker, real tax rules, and tracking accounts separately.
+- **Later:** Monte Carlo in a Web Worker, real tax rules, early-withdrawal penalties, contribution limits and required withdrawals.
 
 ## Data model
 
@@ -103,7 +104,7 @@ The Zod schemas in `src/data/schemas.ts` define every record, and every write is
 **Later**
 
 - **Tax rate estimator:** suggests your effective rate from filing status, state and income, using the current year's brackets.
-- **Real tax model:** yearly brackets and deductions, different rules for 401k, Roth and taxable accounts, Social Security tax and required withdrawals. Needs each account tracked separately.
+- **Real tax model:** yearly brackets and deductions, capital gains on brokerage accounts, Social Security tax, the 10% penalty before 59½, contribution limits and required withdrawals.
 - **Monte Carlo:** many runs with random returns, in a Web Worker, so "spendable" can come with a probability.
 
 ## Getting started

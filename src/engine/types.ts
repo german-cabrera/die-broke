@@ -7,6 +7,12 @@
 
 export type AccountType = 'cash' | 'taxable' | '401k' | 'roth' | 'home'
 
+/**
+ * How an account's money is taxed: preTax (401k or traditional IRA) is
+ * taxed when it comes out; roth and taxable money is already taxed.
+ */
+export type TaxTreatment = 'preTax' | 'roth' | 'taxable'
+
 export interface Account {
   id: string
   type: AccountType
@@ -26,6 +32,32 @@ export interface YearlyAmount {
   endAge: number
 }
 
+/**
+ * Money you put into an account each year. Into a 401k it comes out of
+ * your pay before tax; into any other account, out of take-home pay.
+ */
+export type Contribution =
+  | {
+      id: string
+      accountId: string
+      /** A share of one income, for as long as that income lasts. */
+      kind: 'percentOfIncome'
+      incomeId: string
+      /** Your share, e.g. 0.1 for 10% of that income. */
+      percent: number
+      /** What your employer adds on top, as a share of the same income. */
+      employerPercent: number
+    }
+  | {
+      id: string
+      accountId: string
+      /** The same amount every year from startAge through endAge. */
+      kind: 'fixed'
+      yearlyCents: number
+      startAge: number
+      endAge: number
+    }
+
 export interface Plan {
   /** Your age this year: the first projected year. */
   startAge: number
@@ -35,9 +67,15 @@ export interface Plan {
   floorCents: number
   /** What you want left at the end of endAge; 0 means die with zero. */
   targetEndingCents: number
-  /** One flat effective tax rate on income, e.g. 0.22. */
+  /** One flat effective tax rate, e.g. 0.22. */
   taxRate: number
   accounts: Account[]
+  contributions: Contribution[]
+  /**
+   * Where each year's leftover take-home pay goes. null picks a default:
+   * see leftoverAccount() in projection.ts.
+   */
+  leftoverAccountId: string | null
   /** Before tax. */
   incomes: YearlyAmount[]
   spending: YearlyAmount[]
@@ -46,21 +84,42 @@ export interface Plan {
 }
 
 /**
- * One projected year. Always:
- * endCents = startCents + growthCents + incomeCents - taxesCents
- *            - spendingCents - experiencesCents - extraSpendingCents
+ * One projected year, totalled over every counted account. Always:
+ * endCents = startCents + growthCents + incomeCents
+ *            + employerContributionsCents - taxesCents - spendingCents
+ *            - experiencesCents - extraSpendingCents
+ * Your own contributions and withdrawals only move money between your pay
+ * and your accounts, so they don't appear in that sum.
  */
 export interface YearRow {
   age: number
   startCents: number
-  growthCents: number
   incomeCents: number
+  /** Your contributions to 401k accounts, taken from pay before tax. */
+  preTaxContributionsCents: number
+  /** Your contributions to other accounts, taken from take-home pay. */
+  postTaxContributionsCents: number
+  /** What your employer added, on top of your pay. */
+  employerContributionsCents: number
+  /** Tax on income after pre-tax contributions, plus tax on 401k withdrawals. */
   taxesCents: number
   spendingCents: number
   experiencesCents: number
   /** Hypothetical added spending, used to find what's spendable. */
   extraSpendingCents: number
+  /**
+   * Take-home pay left after your contributions and spending. Positive goes
+   * to the leftover account; negative is a shortfall, withdrawn from accounts.
+   */
+  leftoverCents: number
+  /** Taken out of accounts to cover a shortfall, including tax on 401k money. */
+  withdrawalsCents: number
+  growthCents: number
   endCents: number
+  /** Each counted account's balance at the end of the year, by account id. */
+  accountEndCents: Record<string, number>
+  /** End-of-year balances grouped by how they're taxed. */
+  endByTaxCents: Record<TaxTreatment, number>
 }
 
 export interface ProjectionSummary {
@@ -77,7 +136,10 @@ export interface ProjectionSummary {
 }
 
 export interface Projection {
-  /** The pooled portfolio's yearly return. */
+  /**
+   * Your accounts' average return at the start, weighted by balance: what
+   * spendable assumes, on average.
+   */
   expectedReturn: number
   rows: YearRow[]
   summary: ProjectionSummary
