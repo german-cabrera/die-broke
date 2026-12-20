@@ -96,6 +96,8 @@ describe('buildPlan', () => {
     expect(buildPlan(records, today)).toEqual({
       startAge: 35,
       endAge: 95,
+      retirementAge: 35,
+      retirementSpendingCents: 0,
       floorCents: 1_000_000,
       targetEndingCents: 0,
       taxRate: 0.22,

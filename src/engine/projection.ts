@@ -2,6 +2,7 @@ import type {
   Account,
   AccountType,
   Contribution,
+  Income,
   Plan,
   Projection,
   ProjectionSummary,
@@ -61,10 +62,6 @@ export function leftoverAccount(plan: Plan): CountedAccount {
 }
 
 /**
- * The counted accounts' average return, weighted by starting balance. With
- * nothing to weight by, it's the plain average; with no accounts, 0.
- */
-/**
  * What balances grouped by tax would be worth after tax: pre-tax money still
  * owes your flat rate when it comes out; Roth and taxable money don't.
  */
@@ -72,6 +69,10 @@ export function afterTaxCents(byTax: Record<TaxTreatment, number>, taxRate: numb
   return byTax.taxable + byTax.roth + Math.round(byTax.preTax * (1 - taxRate))
 }
 
+/**
+ * The counted accounts' average return, weighted by starting balance. With
+ * nothing to weight by, it's the plain average; with no accounts, 0.
+ */
 export function averageReturn(plan: Plan): number {
   const counted = countedAccounts(plan)
   if (counted.length === 0) return 0
@@ -81,24 +82,37 @@ export function averageReturn(plan: Plan): number {
     : counted.reduce((sum, a) => sum + a.expectedReturn, 0) / counted.length
 }
 
-function isActive(age: number, range: { startAge: number; endAge: number }): boolean {
-  return age >= range.startAge && age <= range.endAge
+/**
+ * Whether age falls in the range, inclusive. A null endAge means until
+ * retirement: through the year before retirementAge.
+ */
+function isActive(
+  age: number,
+  range: { startAge: number; endAge: number | null },
+  retirementAge: number,
+): boolean {
+  return age >= range.startAge && age <= (range.endAge ?? retirementAge - 1)
 }
 
-function totalAt(age: number, amounts: YearlyAmount[]): number {
-  return amounts.reduce((sum, a) => (isActive(age, a) ? sum + a.yearlyCents : sum), 0)
+function totalAt(age: number, amounts: (YearlyAmount | Income)[], retirementAge: number): number {
+  return amounts.reduce(
+    (sum, a) => (isActive(age, a, retirementAge) ? sum + a.yearlyCents : sum),
+    0,
+  )
 }
 
 /** What you and your employer put in through one contribution at this age. */
-function contributionAt(contribution: Contribution, age: number, incomes: YearlyAmount[]) {
+function contributionAt(contribution: Contribution, age: number, plan: Plan) {
   if (contribution.kind === 'fixed') {
     return {
-      ownCents: isActive(age, contribution) ? contribution.yearlyCents : 0,
+      ownCents: isActive(age, contribution, plan.retirementAge) ? contribution.yearlyCents : 0,
       employerCents: 0,
     }
   }
-  const income = incomes.find((i) => i.id === contribution.incomeId)
-  if (!income || !isActive(age, income)) return { ownCents: 0, employerCents: 0 }
+  const income = plan.incomes.find((i) => i.id === contribution.incomeId)
+  if (!income || !isActive(age, income, plan.retirementAge)) {
+    return { ownCents: 0, employerCents: 0 }
+  }
   return {
     ownCents: Math.round(income.yearlyCents * contribution.percent),
     employerCents: Math.round(income.yearlyCents * contribution.employerPercent),
@@ -153,20 +167,27 @@ function withdraw(
  * 1. Contributions: yours into a 401k come out of pay before tax; yours into
  *    other accounts come out of take-home pay. Employer money is added on top.
  * 2. Income minus pre-tax contributions is taxed at the flat rate.
- * 3. Take-home pay minus your other contributions, spending and experiences
- *    is the leftover. A surplus goes to the leftover account. A shortfall is
- *    withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then
- *    Roth. What no account can cover takes the leftover account below zero.
- * 4. Each account earns its own return on its start-of-year balance plus
+ * 3. Living money: while working, whatever take-home pay your other
+ *    contributions leave (never below zero); once retired, your retirement
+ *    spending, or by default what you lived on in your last working year.
+ * 4. Take-home pay minus your other contributions, living money, other costs
+ *    and experiences is the leftover. A surplus goes to the leftover account.
+ *    A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it
+ *    comes out), then Roth. What no account can cover takes the leftover
+ *    account below zero.
+ * 5. Each account earns its own return on its start-of-year balance plus
  *    half the year's flows into or out of it. A negative balance earns nothing.
  */
 export function runProjection(plan: Plan, options: ProjectionOptions = {}): Projection {
   if (
     !Number.isInteger(plan.startAge) ||
     !Number.isInteger(plan.endAge) ||
+    !Number.isInteger(plan.retirementAge) ||
     plan.endAge < plan.startAge
   ) {
-    throw new RangeError(`Invalid ages: startAge ${plan.startAge}, endAge ${plan.endAge}`)
+    throw new RangeError(
+      `Invalid ages: startAge ${plan.startAge}, endAge ${plan.endAge}, retirementAge ${plan.retirementAge}`,
+    )
   }
   const { extraEveryYearCents = 0, extraFirstYearCents = 0 } = options
 
@@ -184,6 +205,8 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
   const startByTaxCents = byTax((account) => account.balanceCents)
 
   const rows: YearRow[] = []
+  // What retirement spending defaults to: kept up to date while working.
+  let lastWorkingLivingCents = 0
   for (let age = plan.startAge; age <= plan.endAge; age++) {
     const startCents = sum(balances.values())
     const flows = new Map(accounts.map((a) => [a.id, 0]))
@@ -196,7 +219,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     for (const contribution of plan.contributions) {
       const account = byId.get(contribution.accountId)
       if (!account) continue
-      const { ownCents, employerCents } = contributionAt(contribution, age, plan.incomes)
+      const { ownCents, employerCents } = contributionAt(contribution, age, plan)
       if (account.type === '401k') preTaxContributionsCents += ownCents
       else postTaxContributionsCents += ownCents
       employerContributionsCents += employerCents
@@ -204,21 +227,30 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     }
 
     // 2. Tax on income, after pre-tax contributions.
-    const incomeCents = totalAt(age, plan.incomes)
+    const incomeCents = totalAt(age, plan.incomes, plan.retirementAge)
     const incomeTaxCents = Math.round(
       Math.max(incomeCents - preTaxContributionsCents, 0) * plan.taxRate,
     )
+    const takeHomeCents = incomeCents - preTaxContributionsCents - incomeTaxCents
 
-    // 3. The leftover: saved if positive, withdrawn if negative.
-    const spendingCents = totalAt(age, plan.spending)
-    const experiencesCents = totalAt(age, plan.experiences)
+    // 3. Living money.
+    let livingCents: number
+    if (age < plan.retirementAge) {
+      livingCents = Math.max(takeHomeCents - postTaxContributionsCents, 0)
+      lastWorkingLivingCents = livingCents
+    } else {
+      livingCents = plan.retirementSpendingCents ?? lastWorkingLivingCents
+    }
+
+    // 4. The leftover: saved if positive, withdrawn if negative.
+    const spendingCents = totalAt(age, plan.spending, plan.retirementAge)
+    const experiencesCents = totalAt(age, plan.experiences, plan.retirementAge)
     const extraSpendingCents =
       extraEveryYearCents + (age === plan.startAge ? extraFirstYearCents : 0)
     const leftoverCents =
-      incomeCents -
-      preTaxContributionsCents -
-      incomeTaxCents -
+      takeHomeCents -
       postTaxContributionsCents -
+      livingCents -
       spendingCents -
       experiencesCents -
       extraSpendingCents
@@ -233,7 +265,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
       add(leftover.id, -result.uncoveredCents)
     }
 
-    // 4. Growth, and the new balances.
+    // 5. Growth, and the new balances.
     let growthCents = 0
     const accountEndCents: Record<string, number> = {}
     for (const account of accounts) {
@@ -255,6 +287,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
       postTaxContributionsCents,
       employerContributionsCents,
       taxesCents: incomeTaxCents + withdrawalTaxCents,
+      livingCents,
       spendingCents,
       experiencesCents,
       extraSpendingCents,

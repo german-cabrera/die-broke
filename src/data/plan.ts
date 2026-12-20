@@ -68,6 +68,10 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
   return {
     startAge,
     endAge: profile.endAge,
+    // Until the profile stores a retirement age: retired from now, with your
+    // spending lines as everything you live on, as before savings-first.
+    retirementAge: startAge,
+    retirementSpendingCents: 0,
     floorCents: profile.floorCents,
     targetEndingCents: profile.targetEndingCents,
     taxRate: profile.taxRate,
