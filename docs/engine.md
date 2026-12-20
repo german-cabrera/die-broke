@@ -19,8 +19,9 @@ impactOf(plan, experienceId) // the plan with and without one experience
 
 - **Income:** gross, before tax and anything else comes out of your paycheck.
 - **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
-- **Your 401k:** enter it as a contribution from your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
-- **Roth, brokerage or regular savings:** enter them as contributions too, a share of an income or a fixed yearly amount. They come out of take-home pay.
+- **Your 401k:** add it under Savings as a share of your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
+- **Roth, brokerage or regular savings:** add them under Savings too, as a share of an income or a fixed yearly amount. They come out of take-home pay.
+- **Leftover money:** whatever take-home pay is left goes to the account you pick under Savings, or your checking account if you don't pick one.
 - **Paycheck deductions** other than tax and retirement contributions, like health insurance: count them as spending.
 
 A rate measured during your working years overstates tax in retirement. The standard deduction covers more of a smaller income, and FICA doesn't apply to pensions or Social Security. So until the engine models taxes properly, retirement results lean slightly conservative.

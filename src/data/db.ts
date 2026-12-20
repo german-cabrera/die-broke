@@ -1,6 +1,6 @@
 import { Dexie, type Table } from 'dexie'
 
-import type { Account, Experience, Income, Profile, Spending } from './schemas'
+import type { Account, Contribution, Experience, Income, Profile, Spending } from './schemas'
 
 /** Owner of every record until there are user accounts (milestone 7). */
 export const LOCAL_USER_ID = 'local'
@@ -16,6 +16,7 @@ export const db = new Dexie('die-broke') as Dexie & {
   accounts: Table<Account, string>
   incomes: Table<Income, string>
   spending: Table<Spending, string>
+  contributions: Table<Contribution, string>
 }
 
 // Each schema change gets a new version below the last one. Never edit a
@@ -29,4 +30,9 @@ db.version(2).stores({
   accounts: 'id, userId',
   incomes: 'id, userId',
   spending: 'id, userId',
+})
+// Contributions are looked up by account and income, to delete them along
+// with what they depend on.
+db.version(3).stores({
+  contributions: 'id, userId, accountId, incomeId',
 })

@@ -2,10 +2,11 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { deleteAccount, listAccounts, saveAccount } from './accounts'
+import { listContributions, saveContribution } from './contributions'
 import { db, LOCAL_USER_ID } from './db'
 import { listExperiences, saveExperience } from './experiences'
-import { listIncomes, saveIncome } from './incomes'
-import { getProfile, saveProfile } from './profile'
+import { deleteIncome, listIncomes, saveIncome } from './incomes'
+import { getProfile, saveProfile, setLeftoverAccount } from './profile'
 import type { AccountInput, ProfileInput } from './schemas'
 import { listSpending, saveSpending } from './spending'
 
@@ -129,5 +130,109 @@ describe('profile', () => {
 
   it('rejects a birth date that is not YYYY-MM-DD', async () => {
     await expect(saveProfile({ ...profile, birthDate: '06/15/1991' })).rejects.toThrow()
+  })
+})
+
+describe('contributions', () => {
+  async function setUp() {
+    const k401 = await saveAccount({ ...account, name: '401k', type: '401k' })
+    const roth = await saveAccount({ ...account, name: 'Roth', type: 'roth' })
+    const salary = await saveIncome({
+      name: 'Salary',
+      yearlyCents: 9_000_000,
+      startAge: 35,
+      endAge: 55,
+    })
+    await saveContribution({
+      accountId: k401,
+      kind: 'percentOfIncome',
+      incomeId: salary,
+      percent: 0.1,
+      employerPercent: 0.04,
+    })
+    await saveContribution({
+      accountId: roth,
+      kind: 'fixed',
+      yearlyCents: 650_000,
+      startAge: 35,
+      endAge: 50,
+    })
+    return { k401, roth, salary }
+  }
+
+  it('saves both kinds', async () => {
+    await setUp()
+
+    // Saved in the same millisecond, so compare without relying on order.
+    expect((await listContributions()).map((c) => c.kind).sort()).toEqual([
+      'fixed',
+      'percentOfIncome',
+    ])
+  })
+
+  it('rejects a share over 100% and ages out of order', async () => {
+    const base = {
+      accountId: 'a',
+      kind: 'percentOfIncome',
+      incomeId: 'i',
+      employerPercent: 0,
+    } as const
+
+    await expect(saveContribution({ ...base, percent: 1.5 })).rejects.toThrow()
+    await expect(
+      saveContribution({ accountId: 'a', kind: 'fixed', yearlyCents: 1, startAge: 50, endAge: 40 }),
+    ).rejects.toThrow('Start age must be at or before end age')
+  })
+
+  it('are deleted with the account they go into', async () => {
+    const { k401 } = await setUp()
+    await deleteAccount(k401)
+
+    expect((await listContributions()).map((c) => c.kind)).toEqual(['fixed'])
+  })
+
+  it('are deleted with the income they come from', async () => {
+    const { salary } = await setUp()
+    await deleteIncome(salary)
+
+    expect((await listContributions()).map((c) => c.kind)).toEqual(['fixed'])
+    expect(await listIncomes()).toEqual([])
+  })
+})
+
+describe('leftover account', () => {
+  it('is set and cleared on the profile', async () => {
+    await saveProfile(profile)
+    const savings = await saveAccount({ ...account, type: 'cash' })
+
+    await setLeftoverAccount(savings)
+    expect((await getProfile())?.leftoverAccountId).toBe(savings)
+
+    await setLeftoverAccount(null)
+    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
+  })
+
+  it('survives saving the profile form', async () => {
+    await saveProfile(profile)
+    const savings = await saveAccount({ ...account, type: 'cash' })
+    await setLeftoverAccount(savings)
+    await saveProfile({ ...profile, endAge: 90 })
+
+    expect(await getProfile()).toMatchObject({ endAge: 90, leftoverAccountId: savings })
+  })
+
+  it('is cleared when its account is deleted', async () => {
+    await saveProfile(profile)
+    const savings = await saveAccount({ ...account, type: 'cash' })
+    await setLeftoverAccount(savings)
+    await deleteAccount(savings)
+
+    expect((await getProfile())?.leftoverAccountId).toBeUndefined()
+  })
+
+  it('needs a profile and an existing account', async () => {
+    await expect(setLeftoverAccount(null)).rejects.toThrow('Save About you first')
+    await saveProfile(profile)
+    await expect(setLeftoverAccount(crypto.randomUUID())).rejects.toThrow('No account with id')
   })
 })

@@ -49,7 +49,7 @@ export function IncomeForm({ income, ages, onDone }: IncomeFormProps) {
           label="Per year, before tax ($)"
           inputMode="decimal"
           placeholder="90,000"
-          hint="Gross. An employer 401(k) match counts as income too."
+          hint="Gross. Add 401(k) savings and any employer match under Savings."
           error={errors.yearly?.message}
           {...register('yearly')}
         />

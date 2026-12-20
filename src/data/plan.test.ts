@@ -36,6 +36,26 @@ const records: PlanRecords = {
       expectedReturn: 0.05,
     },
   ],
+  contributions: [
+    {
+      ...stamps,
+      id: 'c1',
+      accountId: 'a1',
+      kind: 'percentOfIncome',
+      incomeId: 'i1',
+      percent: 0.1,
+      employerPercent: 0.04,
+    },
+    {
+      ...stamps,
+      id: 'c2',
+      accountId: 'a1',
+      kind: 'fixed',
+      yearlyCents: 100_000,
+      startAge: 40,
+      endAge: 45,
+    },
+  ],
   incomes: [
     { ...stamps, id: 'i1', name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: 55 },
   ],
@@ -80,12 +100,35 @@ describe('buildPlan', () => {
       targetEndingCents: 0,
       taxRate: 0.22,
       accounts: [{ id: 'a1', type: '401k', balanceCents: 20_000_000, expectedReturn: 0.05 }],
-      contributions: [],
+      contributions: [
+        {
+          id: 'c1',
+          accountId: 'a1',
+          kind: 'percentOfIncome',
+          incomeId: 'i1',
+          percent: 0.1,
+          employerPercent: 0.04,
+        },
+        {
+          id: 'c2',
+          accountId: 'a1',
+          kind: 'fixed',
+          yearlyCents: 100_000,
+          startAge: 40,
+          endAge: 45,
+        },
+      ],
       leftoverAccountId: null,
       incomes: [{ id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: 55 }],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
       experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],
     })
+  })
+
+  it('passes on the chosen leftover account', () => {
+    const plan = buildPlan({ ...records, profile: { ...profile, leftoverAccountId: 'a1' } }, today)
+
+    expect(plan?.leftoverAccountId).toBe('a1')
   })
 
   it('is null without a profile', () => {
