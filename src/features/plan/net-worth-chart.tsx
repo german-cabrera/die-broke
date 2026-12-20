@@ -1,20 +1,20 @@
 import {
   Area,
-  AreaChart,
   CartesianGrid,
+  ComposedChart,
   ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
-  type DotItemDotProps,
   type TooltipContentProps,
 } from 'recharts'
 
-import { formatCents, formatCentsCompact } from '@/lib/money'
+import { formatCentsCompact, formatDollars } from '@/lib/money'
 
 import type { ChartPoint } from './chart-data'
+import { taxGroups, type TaxGroup } from './tax-groups'
 
 interface NetWorthChartProps {
   points: ChartPoint[]
@@ -22,50 +22,49 @@ interface NetWorthChartProps {
   peak: { age: number; balanceCents: number }
 }
 
-// Marks follow the data-viz guidelines: a 2px line over a 10% wash, solid
-// hairline grid, dashed reference line for the floor, 8px markers with a
-// 2px ring in the card color, and the peak as the one direct label.
+// Marks follow the data-viz guidelines: stacked bands with a 2px line over a
+// light wash, a solid hairline grid, a dashed reference line for the floor,
+// 8px markers with a 2px ring in the card color, and the peak as the one
+// direct label. Experiences are neutral ink, so the three colors mean only
+// how money is taxed.
 const ink = { secondary: 'var(--muted-foreground)', primary: 'var(--foreground)' }
 const tick = { fill: ink.secondary, fontSize: 12 }
+const centsKey = (group: TaxGroup) => `${group.key}Cents` as const
 
-/** Your portfolio balance at each age, with experiences marked. Loaded lazily. */
+/** Your balance at each age, split by how it's taxed, with experiences marked. Loaded lazily. */
 export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) {
-  const hasExperiences = points.some((p) => p.experiences.length > 0)
+  // Only groups you have money in get a band and a legend entry.
+  const groups = taxGroups.filter((group) => points.some((p) => p[centsKey(group)] !== 0))
+  const experiencePoints = points.filter((p) => p.experiences.length > 0)
   const compactAxis = points.some((p) => Math.abs(p.balanceCents) >= 1_000_000)
-
-  // An experience marker on the line; other years draw nothing.
-  const renderDot = ({ cx, cy, index }: DotItemDotProps) =>
-    points[index]?.experiences.length && cx !== undefined && cy !== undefined ? (
-      <circle
-        key={`experience-${index}`}
-        cx={cx}
-        cy={cy}
-        r={4.5}
-        fill="var(--viz-experience)"
-        stroke="var(--card)"
-        strokeWidth={2}
-      />
-    ) : (
-      <g key={`year-${index}`} />
-    )
 
   return (
     <figure className="grid gap-2">
-      {hasExperiences && (
-        <figcaption className="flex gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded-full bg-(--viz-balance)" aria-hidden />
-            Portfolio balance
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {groups.map((group) => (
+          <span key={group.key} className="flex items-center gap-1.5">
+            <span
+              className="size-2.5 rounded-sm"
+              style={{ backgroundColor: group.color }}
+              aria-hidden
+            />
+            {group.label}
           </span>
+        ))}
+        {experiencePoints.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-(--viz-experience)" aria-hidden />
+            <span className="size-2 rounded-full bg-foreground" aria-hidden />
             Experience
           </span>
-        </figcaption>
-      )}
+        )}
+      </figcaption>
       <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={points} margin={{ top: 28, right: 16, bottom: 0, left: 0 }}>
+          <ComposedChart
+            data={points}
+            stackOffset="sign"
+            margin={{ top: 28, right: 16, bottom: 0, left: 0 }}
+          >
             <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
             <XAxis
               dataKey="age"
@@ -86,6 +85,7 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
               content={(props: TooltipContentProps) => (
                 <ChartTooltip
                   point={props.active ? points.find((p) => p.age === props.label) : undefined}
+                  groups={groups}
                 />
               )}
             />
@@ -104,28 +104,38 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
                 }}
               />
             )}
-            <Area
-              type="linear"
-              dataKey="balanceCents"
-              stroke="var(--viz-balance)"
-              strokeWidth={2}
-              fill="var(--viz-balance)"
-              fillOpacity={0.1}
-              dot={renderDot}
-              activeDot={{
-                r: 4,
-                fill: 'var(--viz-balance)',
-                stroke: 'var(--card)',
-                strokeWidth: 2,
-              }}
-              isAnimationActive={false}
-            />
+            {groups.map((group) => (
+              <Area
+                key={group.key}
+                stackId="balance"
+                type="linear"
+                dataKey={centsKey(group)}
+                name={group.label}
+                stroke={group.color}
+                strokeWidth={2}
+                fill={group.color}
+                fillOpacity={0.15}
+                activeDot={false}
+                isAnimationActive={false}
+              />
+            ))}
+            {experiencePoints.map((point) => (
+              <ReferenceDot
+                key={`experience-${point.age}`}
+                x={point.age}
+                y={point.balanceCents}
+                r={4.5}
+                fill={ink.primary}
+                stroke="var(--card)"
+                strokeWidth={2}
+              />
+            ))}
             <ReferenceDot
               x={peak.age}
               y={peak.balanceCents}
               r={4}
-              fill="var(--viz-balance)"
-              stroke="var(--card)"
+              fill="var(--card)"
+              stroke={ink.primary}
               strokeWidth={2}
               label={{
                 value: `Peak ${formatCentsCompact(peak.balanceCents)} at ${peak.age}`,
@@ -134,31 +144,49 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
                 fontSize: 12,
               }}
             />
-          </AreaChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </figure>
   )
 }
 
-/** Keeps the peak label inside the plot when the peak is near either edge. */
+/** Puts the peak label beside its marker when the peak is near either edge, so it stays inside the plot. */
 function peakLabelPosition(points: ChartPoint[], peakAge: number) {
   const index = points.findIndex((p) => p.age === peakAge)
   const share = points.length > 1 ? index / (points.length - 1) : 0.5
-  return share < 0.15 ? 'insideTopLeft' : share > 0.85 ? 'insideTopRight' : 'top'
+  return share < 0.15 ? 'right' : share > 0.85 ? 'left' : 'top'
 }
 
-/** The balance leads; the age and any experiences that year follow. */
-function ChartTooltip({ point }: { point: ChartPoint | undefined }) {
+/** The total leads; then the age, each band from the top of the stack down, and any experiences that year. */
+function ChartTooltip({
+  point,
+  groups,
+}: {
+  point: ChartPoint | undefined
+  groups: readonly TaxGroup[]
+}) {
   if (!point) return null
   return (
     <div className="grid gap-1 rounded-md border bg-popover px-3 py-2 text-sm shadow-md">
-      <p className="font-semibold">{formatCents(point.balanceCents)}</p>
+      <p className="font-semibold">{formatDollars(point.balanceCents)}</p>
       <p className="text-xs text-muted-foreground">End of age {point.age}</p>
+      {groups.length > 1 &&
+        groups.toReversed().map((group) => (
+          <p key={group.key} className="flex items-center gap-1.5 text-xs">
+            <span
+              className="h-0.5 w-3 rounded-full"
+              style={{ backgroundColor: group.color }}
+              aria-hidden
+            />
+            <span className="font-medium">{formatDollars(point[centsKey(group)])}</span>
+            <span className="text-muted-foreground">{group.label}</span>
+          </p>
+        ))}
       {point.experiences.map((experience) => (
         <p key={experience.id} className="flex items-center gap-1.5 text-xs">
-          <span className="size-2 rounded-full bg-(--viz-experience)" aria-hidden />
-          {experience.title} · {formatCents(experience.costCents)}
+          <span className="size-2 rounded-full bg-foreground" aria-hidden />
+          {experience.title} · {formatDollars(experience.costCents)}
         </p>
       ))}
     </div>

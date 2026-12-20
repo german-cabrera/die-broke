@@ -5,7 +5,7 @@ import type { YearRow } from '@/engine'
 
 import { chartPoints } from './chart-data'
 
-function row(age: number, endCents: number): YearRow {
+function row(age: number, endCents: number, preTaxCents = 0): YearRow {
   return {
     age,
     startCents: 0,
@@ -22,7 +22,7 @@ function row(age: number, endCents: number): YearRow {
     growthCents: 0,
     endCents,
     accountEndCents: {},
-    endByTaxCents: { preTax: 0, roth: 0, taxable: endCents },
+    endByTaxCents: { preTax: preTaxCents, roth: 0, taxable: endCents - preTaxCents },
   }
 }
 
@@ -47,6 +47,17 @@ describe('chartPoints', () => {
       [36, 2_000],
       [37, 1_500],
     ])
+  })
+
+  it('splits each balance by how it is taxed', () => {
+    const [point] = chartPoints([row(35, 1_000, 400)], [])
+
+    expect(point).toMatchObject({
+      balanceCents: 1_000,
+      taxableCents: 600,
+      preTaxCents: 400,
+      rothCents: 0,
+    })
   })
 
   it('attaches experiences to the year of their target age', () => {
