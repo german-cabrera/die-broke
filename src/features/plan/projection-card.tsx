@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from 'react'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Experience } from '@/data'
-import { runProjection, spendableEveryYear, spendableThisYear, type Plan } from '@/engine'
+import { spendableEveryYear, spendableThisYear, type Plan, type Projection } from '@/engine'
 
 import { chartPoints } from './chart-data'
 import { ProjectionSummary } from './projection-summary'
@@ -18,12 +18,14 @@ const NetWorthChart = lazy(() =>
 interface ProjectionCardProps {
   /** undefined while loading, null until there's a usable profile. */
   plan: Plan | null | undefined
+  /** runProjection(plan), run once by the page for every card that shows it. */
+  projection: Projection | null | undefined
   experiences: Experience[] | undefined
 }
 
 /** Where your plan is heading: headline numbers, the chart, and the table behind it. */
-export function ProjectionCard({ plan, experiences }: ProjectionCardProps) {
-  if (plan === undefined) return null
+export function ProjectionCard({ plan, projection, experiences }: ProjectionCardProps) {
+  if (plan === undefined || projection === undefined) return null
   return (
     <Card>
       <CardHeader>
@@ -33,22 +35,29 @@ export function ProjectionCard({ plan, experiences }: ProjectionCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
-        {plan === null ? (
+        {plan === null || projection === null ? (
           <p className="text-sm text-muted-foreground">
             Fill in About you below to see where your plan is heading.
           </p>
         ) : (
-          <ProjectionBody plan={plan} experiences={experiences ?? []} />
+          <ProjectionBody plan={plan} projection={projection} experiences={experiences ?? []} />
         )}
       </CardContent>
     </Card>
   )
 }
 
-function ProjectionBody({ plan, experiences }: { plan: Plan; experiences: Experience[] }) {
+function ProjectionBody({
+  plan,
+  projection,
+  experiences,
+}: {
+  plan: Plan
+  projection: Projection
+  experiences: Experience[]
+}) {
   // The spendable searches run the projection a few dozen times; that's
   // quick, but there's no reason to repeat it on renders that don't change the plan.
-  const projection = useMemo(() => runProjection(plan), [plan])
   const spendable = useMemo(
     () => ({ everyYear: spendableEveryYear(plan), thisYear: spendableThisYear(plan) }),
     [plan],

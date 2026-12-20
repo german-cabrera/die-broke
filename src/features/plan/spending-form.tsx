@@ -43,7 +43,7 @@ export function SpendingForm({ spending, ages, onDone }: SpendingFormProps) {
         <TextField
           id={`${id}-name`}
           label="Name"
-          placeholder="Rent and bills"
+          placeholder="College"
           error={errors.name?.message}
           {...register('name')}
         />
@@ -60,22 +60,22 @@ export function SpendingForm({ spending, ages, onDone }: SpendingFormProps) {
           id={`${id}-yearly`}
           label="Per year ($)"
           inputMode="decimal"
-          placeholder="40,000"
-          hint="In today's dollars. Count paycheck deductions like health insurance here."
+          placeholder="20,000"
+          hint="In today's dollars, on top of what you live on."
           error={errors.yearly?.message}
           {...register('yearly')}
         />
         <div className="grid grid-cols-2 gap-4">
           <TextField
             id={`${id}-startAge`}
-            label="From age"
+            label="Start age"
             inputMode="numeric"
             error={errors.startAge?.message}
             {...register('startAge')}
           />
           <TextField
             id={`${id}-endAge`}
-            label="Through age"
+            label="End age"
             inputMode="numeric"
             error={errors.endAge?.message}
             {...register('endAge')}

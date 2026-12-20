@@ -6,11 +6,18 @@ import { FormButtons, FormError, TextField } from '@/components/field'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { saveProfile, type Profile, type ProfileInput } from '@/data'
 import { errorMessage } from '@/lib/errors'
+import { formatDollars } from '@/lib/money'
 
 import { profileFormSchema, profileFormValues } from './form-schemas'
 
+interface ProfileFormProps {
+  profile: Profile | null
+  /** What you live on in your last working year: what blank retirement spending keeps. */
+  lastWorkingLivingCents: number | null
+}
+
 /** About you: the settings for the whole plan. */
-export function ProfileForm({ profile }: { profile: Profile | null }) {
+export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProps) {
   const id = useId()
   const {
     register,
@@ -72,7 +79,11 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
               label="Spending in retirement ($ a year)"
               inputMode="decimal"
               placeholder="Same as before retiring"
-              hint="What you'll live on once retired. Leave blank to keep living on what you do in your last working year."
+              hint={
+                lastWorkingLivingCents === null
+                  ? "What you'll live on once retired. Leave blank to keep living on what you do in your last working year."
+                  : `What you'll live on once retired. Leave blank to keep living on what you do in your last working year: about ${formatDollars(lastWorkingLivingCents)}.`
+              }
               error={errors.retirementSpending?.message}
               {...register('retirementSpending')}
             />

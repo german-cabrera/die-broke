@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+
 import { RecordList } from '@/components/record-list'
 import {
   deleteAccount,
@@ -13,7 +15,8 @@ import {
   useSpending,
   type Contribution,
 } from '@/data'
-import { formatCents } from '@/lib/money'
+import { runProjection } from '@/engine'
+import { formatCents, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
 import { AccountForm } from './account-form'
@@ -36,6 +39,7 @@ export function PlanPage() {
   const contributions = useContributions()
   const experiences = useExperiences()
   const plan = usePlan()
+  const projection = useMemo(() => (plan ? runProjection(plan) : plan), [plan])
   const planAges = plan
     ? { current: plan.startAge, retirement: plan.retirementAge, end: plan.endAge }
     : null
@@ -51,10 +55,20 @@ export function PlanPage() {
           ? `, employer adds ${fractionToInput(contribution.employerPercent)}%`
           : '')
 
+  // What you live on, worked out from income and savings: now, and in the
+  // last working year (what retirement spending defaults to).
+  const working = plan && projection && plan.startAge < plan.retirementAge
+  const livingNowCents = working ? projection.rows[0].livingCents : null
+  const lastWorkingCents = working
+    ? (projection.rows.find((row) => row.age === plan.retirementAge - 1)?.livingCents ?? null)
+    : null
+
   return (
     <div className="grid gap-6">
-      <ProjectionCard plan={plan} experiences={experiences} />
-      {profile !== undefined && <ProfileForm profile={profile} />}
+      <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
+      {profile !== undefined && (
+        <ProfileForm profile={profile} lastWorkingLivingCents={lastWorkingCents} />
+      )}
       <RecordList
         title="Accounts"
         description="What you have today, and the return you expect from each."
@@ -103,13 +117,24 @@ export function PlanPage() {
           />
         )}
         onDelete={deleteContribution}
+        footer={
+          livingNowCents !== null && projection?.rows[0].incomeCents ? (
+            <p className="text-sm text-muted-foreground">
+              After tax and savings, that leaves about{' '}
+              <span className="font-medium text-foreground">
+                {formatDollars(Math.round(livingNowCents / 12))} a month
+              </span>{' '}
+              to live on.
+            </p>
+          ) : null
+        }
       />
       <RecordList
-        title="Spending"
-        description="What you spend each year, in today's dollars."
+        title="Other costs"
+        description="Costs outside what you live on, like college, a car or a wedding. They're paid on top, from your accounts."
         items={spending}
-        emptyText="No spending yet."
-        addLabel="Add spending"
+        emptyText="None yet. What you live on is worked out from your income and savings, so you don't list everyday spending here."
+        addLabel="Add a cost"
         describe={(item) => ({
           primary: item.name,
           secondary: `${spendingKindLabels[item.kind]} · ${formatCents(item.yearlyCents)} a year, ${ages(item.startAge, item.endAge)}`,
