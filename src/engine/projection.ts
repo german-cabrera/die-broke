@@ -64,6 +64,14 @@ export function leftoverAccount(plan: Plan): CountedAccount {
  * The counted accounts' average return, weighted by starting balance. With
  * nothing to weight by, it's the plain average; with no accounts, 0.
  */
+/**
+ * What balances grouped by tax would be worth after tax: pre-tax money still
+ * owes your flat rate when it comes out; Roth and taxable money don't.
+ */
+export function afterTaxCents(byTax: Record<TaxTreatment, number>, taxRate: number): number {
+  return byTax.taxable + byTax.roth + Math.round(byTax.preTax * (1 - taxRate))
+}
+
 export function averageReturn(plan: Plan): number {
   const counted = countedAccounts(plan)
   if (counted.length === 0) return 0
@@ -168,6 +176,12 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
   const byId = new Map(accounts.map((a) => [a.id, a]))
   const balances = new Map(accounts.map((a) => [a.id, a.balanceCents]))
   const sum = (values: Iterable<number>) => [...values].reduce((total, v) => total + v, 0)
+  const byTax = (cents: (account: CountedAccount) => number) => {
+    const totals: Record<TaxTreatment, number> = { preTax: 0, roth: 0, taxable: 0 }
+    for (const account of accounts) totals[taxTreatment[account.type]] += cents(account)
+    return totals
+  }
+  const startByTaxCents = byTax((account) => account.balanceCents)
 
   const rows: YearRow[] = []
   for (let age = plan.startAge; age <= plan.endAge; age++) {
@@ -222,7 +236,6 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     // 4. Growth, and the new balances.
     let growthCents = 0
     const accountEndCents: Record<string, number> = {}
-    const endByTaxCents: Record<TaxTreatment, number> = { preTax: 0, roth: 0, taxable: 0 }
     for (const account of accounts) {
       const start = balances.get(account.id) ?? 0
       const flow = flows.get(account.id) ?? 0
@@ -230,9 +243,9 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
       const end = start + flow + growth
       growthCents += growth
       accountEndCents[account.id] = end
-      endByTaxCents[taxTreatment[account.type]] += end
       balances.set(account.id, end)
     }
+    const endByTaxCents = byTax((account) => accountEndCents[account.id])
 
     rows.push({
       age,
@@ -254,7 +267,12 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     })
   }
 
-  return { expectedReturn: averageReturn(plan), rows, summary: summarize(plan, rows) }
+  return {
+    expectedReturn: averageReturn(plan),
+    startByTaxCents,
+    rows,
+    summary: summarize(plan, rows),
+  }
 }
 
 function summarize(plan: Plan, rows: YearRow[]): ProjectionSummary {

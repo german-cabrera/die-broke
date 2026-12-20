@@ -1,24 +1,44 @@
 import type { YearRow } from '@/engine'
 import { formatDollars } from '@/lib/money'
 
+import { taxGroups } from './tax-groups'
+
 const columns: { label: string; value: (row: YearRow) => number }[] = [
   { label: 'Start', value: (row) => row.startCents },
   { label: 'Income', value: (row) => row.incomeCents },
+  { label: 'Employer', value: (row) => row.employerContributionsCents },
   { label: 'Taxes', value: (row) => row.taxesCents },
   { label: 'Spending', value: (row) => row.spendingCents },
   { label: 'Experiences', value: (row) => row.experiencesCents },
   { label: 'Growth', value: (row) => row.growthCents },
   { label: 'End', value: (row) => row.endCents },
+  // Moves between your pay and your accounts: they don't change End.
+  {
+    label: 'Saved',
+    value: (row) => row.preTaxContributionsCents + row.postTaxContributionsCents,
+  },
+  { label: 'Withdrawn', value: (row) => row.withdrawalsCents },
+  // End, split by how it's taxed.
+  ...taxGroups.map((group) => ({
+    label: group.label,
+    value: (row: YearRow) => row.endByTaxCents[group.key],
+  })),
 ]
 
 /**
  * Every number behind the chart, one row per year: the chart's table view,
- * and a way to check the projection against a spreadsheet.
+ * and a way to check the projection against a spreadsheet. Start through End
+ * add up; Saved and Withdrawn only move money between your pay and your
+ * accounts, and the last three columns split End by how it's taxed.
  */
 export function YearTable({ rows }: { rows: YearRow[] }) {
   return (
-    <details className="text-sm">
+    <details className="min-w-0 text-sm">
       <summary className="cursor-pointer text-muted-foreground">Year by year</summary>
+      <p className="mt-2 text-xs text-muted-foreground">
+        End = Start + Income + Employer − Taxes − Spending − Experiences + Growth. Saved and
+        Withdrawn move money between your pay and your accounts, so they don't change End.
+      </p>
       <div className="mt-2 max-h-96 overflow-auto rounded-md border">
         <table className="w-full text-right whitespace-nowrap tabular-nums">
           <thead className="sticky top-0 bg-card text-xs text-muted-foreground">

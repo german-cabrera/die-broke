@@ -4,8 +4,12 @@ import type { YearRow } from '@/engine'
 /** One point on the net-worth chart: a year of the projection. */
 export interface ChartPoint {
   age: number
-  /** The portfolio balance at the end of that year. */
+  /** The total balance at the end of that year. */
   balanceCents: number
+  /** The same balance split by how it's taxed, for the stacked bands. */
+  taxableCents: number
+  preTaxCents: number
+  rothCents: number
   /** Experiences planned for that age, shown as a marker. */
   experiences: Pick<Experience, 'id' | 'title' | 'costCents'>[]
 }
@@ -24,6 +28,9 @@ export function chartPoints(rows: YearRow[], experiences: Experience[]): ChartPo
   return rows.map((row) => ({
     age: row.age,
     balanceCents: row.endCents,
+    taxableCents: row.endByTaxCents.taxable,
+    preTaxCents: row.endByTaxCents.preTax,
+    rothCents: row.endByTaxCents.roth,
     experiences: byAge.get(row.age) ?? [],
   }))
 }

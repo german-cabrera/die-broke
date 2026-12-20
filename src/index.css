@@ -72,9 +72,10 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  /* Net-worth chart, from the validated data-viz palette. */
-  --viz-balance: #257de0;
-  --viz-experience: #f47230;
+  /* Net-worth chart, from the validated data-viz palette (slots 1-3). */
+  --viz-taxable: #257de0;
+  --viz-pretax: #f47230;
+  --viz-roth: #00b894;
   --viz-grid: #e7e7e7;
   --viz-axis: #c2c2c2;
   --radius: 0.625rem;
@@ -112,8 +113,9 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --viz-balance: #338ced;
-  --viz-experience: #e76624;
+  --viz-taxable: #338ced;
+  --viz-pretax: #e76624;
+  --viz-roth: #00a888;
   --viz-grid: #303030;
   --viz-axis: #474747;
   --sidebar: oklch(0.205 0 0);

@@ -6,6 +6,7 @@ import { runProjection, spendableEveryYear, spendableThisYear, type Plan } from 
 
 import { chartPoints } from './chart-data'
 import { ProjectionSummary } from './projection-summary'
+import { TaxBreakdown } from './tax-breakdown'
 import { YearTable } from './year-table'
 
 // Recharts is the largest library here, so the chart loads in its own file
@@ -57,6 +58,7 @@ function ProjectionBody({ plan, experiences }: { plan: Plan; experiences: Experi
   return (
     <>
       <ProjectionSummary plan={plan} projection={projection} spendable={spendable} />
+      <TaxBreakdown byTax={projection.startByTaxCents} taxRate={plan.taxRate} />
       <Suspense fallback={<div className="h-72" />}>
         <NetWorthChart
           points={points}

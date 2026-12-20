@@ -2,6 +2,7 @@
 // or network code, and the same inputs always give the same outputs.
 export { impactOf, type ExperienceImpact } from './impact'
 export {
+  afterTaxCents,
   averageReturn,
   leftoverAccount,
   runProjection,

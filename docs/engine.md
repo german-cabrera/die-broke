@@ -99,6 +99,8 @@ Tests in `projection.test.ts` run both examples, so this document and the code c
 
 Every row satisfies `end = start + growth + income + employer − taxes − spending − experiences − extra`. Your own contributions and withdrawals only move money between your pay and your accounts.
 
+It also returns `startByTaxCents`, today's balances grouped the same way as `endByTaxCents`, before the first year runs. `afterTaxCents(byTax, taxRate)` says what grouped balances would be worth after tax: pre-tax money at `1 − taxRate`, Roth and taxable money in full.
+
 It also returns a summary:
 
 - **`peak`:** the highest end-of-year balance, and the age it happens at
@@ -154,7 +156,7 @@ With more accounts, give each account its own Start, Flows, Growth and End colum
 ## Code map
 
 - `types.ts`: the plan, rows and summary types
-- `projection.ts`: `runProjection`, `leftoverAccount`, `averageReturn`
+- `projection.ts`: `runProjection`, `leftoverAccount`, `averageReturn`, `afterTaxCents`
 - `spendable.ts`: the spendable search
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only

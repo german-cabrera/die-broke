@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (profile, accounts, income and spending) and your experiences, all saved in your browser, and see where it's heading: a net-worth chart, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (profile, accounts, savings, income and spending) and your experiences, all saved in your browser, and see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
