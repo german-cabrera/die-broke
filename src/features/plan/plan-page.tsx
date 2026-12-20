@@ -4,12 +4,12 @@ import {
   deleteIncome,
   deleteSpending,
   useAccounts,
+  useExperiences,
   useIncomes,
   usePlan,
   useProfile,
   useSpending,
 } from '@/data'
-import { runProjection, type Plan } from '@/engine'
 import { formatCents } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -17,6 +17,7 @@ import { AccountForm } from './account-form'
 import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
 import { ProfileForm } from './profile-form'
+import { ProjectionCard } from './projection-card'
 import { SpendingForm } from './spending-form'
 
 const ages = (from: number, through: number) => `ages ${from}–${through}`
@@ -27,11 +28,13 @@ export function PlanPage() {
   const accounts = useAccounts()
   const incomes = useIncomes()
   const spending = useSpending()
+  const experiences = useExperiences()
   const plan = usePlan()
   const planAges = plan ? { current: plan.startAge, end: plan.endAge } : null
 
   return (
     <div className="grid gap-6">
+      <ProjectionCard plan={plan} experiences={experiences} />
       {profile !== undefined && <ProfileForm profile={profile} />}
       <RecordList
         title="Accounts"
@@ -76,26 +79,6 @@ export function PlanPage() {
         )}
         onDelete={deleteSpending}
       />
-      <ProjectionCheck plan={plan} />
     </div>
-  )
-}
-
-/** A one-line check that the engine runs on your data. The chart replaces it. */
-function ProjectionCheck({ plan }: { plan: Plan | null | undefined }) {
-  if (plan === undefined) return null
-  if (plan === null) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Fill in About you to see where your plan ends up.
-      </p>
-    )
-  }
-  const { summary } = runProjection(plan)
-  return (
-    <p className="text-sm">
-      Ending balance at {plan.endAge}:{' '}
-      <span className="font-medium">{formatCents(summary.endingCents)}</span>
-    </p>
   )
 }

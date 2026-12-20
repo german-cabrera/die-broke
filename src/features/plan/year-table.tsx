@@ -1,0 +1,54 @@
+import type { YearRow } from '@/engine'
+import { formatDollars } from '@/lib/money'
+
+const columns: { label: string; value: (row: YearRow) => number }[] = [
+  { label: 'Start', value: (row) => row.startCents },
+  { label: 'Income', value: (row) => row.incomeCents },
+  { label: 'Taxes', value: (row) => row.taxesCents },
+  { label: 'Spending', value: (row) => row.spendingCents },
+  { label: 'Experiences', value: (row) => row.experiencesCents },
+  { label: 'Growth', value: (row) => row.growthCents },
+  { label: 'End', value: (row) => row.endCents },
+]
+
+/**
+ * Every number behind the chart, one row per year: the chart's table view,
+ * and a way to check the projection against a spreadsheet.
+ */
+export function YearTable({ rows }: { rows: YearRow[] }) {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Year by year</summary>
+      <div className="mt-2 max-h-96 overflow-auto rounded-md border">
+        <table className="w-full text-right whitespace-nowrap tabular-nums">
+          <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-3 py-2 text-left font-medium">
+                Age
+              </th>
+              {columns.map((column) => (
+                <th key={column.label} scope="col" className="px-3 py-2 font-medium">
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((row) => (
+              <tr key={row.age}>
+                <th scope="row" className="px-3 py-1.5 text-left font-medium">
+                  {row.age}
+                </th>
+                {columns.map((column) => (
+                  <td key={column.label} className="px-3 py-1.5">
+                    {formatDollars(column.value(row))}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )
+}
