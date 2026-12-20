@@ -1,10 +1,17 @@
-import type { Account, AccountType, Contribution, Plan, YearlyAmount } from '../types'
+import type { Account, AccountType, Contribution, Income, Plan, YearlyAmount } from '../types'
 
-/** A plan with nothing in it, ages 30-32, for tests to fill in. */
+/**
+ * A plan with nothing in it, ages 30-32, for tests to fill in. It's retired
+ * from the start with nothing to live on, so money goes only where a test
+ * puts it: income is saved, and other costs and experiences are withdrawn.
+ * Set retirementAge later to test the working years.
+ */
 export function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
     startAge: 30,
     endAge: 32,
+    retirementAge: 30,
+    retirementSpendingCents: 0,
     floorCents: 0,
     targetEndingCents: 0,
     taxRate: 0,
@@ -26,6 +33,16 @@ export function amount(yearlyCents: number, startAge: number, endAge = startAge)
   return { id: `amount-${nextId}`, yearlyCents, startAge, endAge }
 }
 
+/** An income from startAge, until retirement unless endAge is given. */
+export function income(
+  yearlyCents: number,
+  startAge: number,
+  endAge: number | null = null,
+): Income {
+  nextId += 1
+  return { id: `income-${nextId}`, yearlyCents, startAge, endAge }
+}
+
 /** An account of any type holding balanceCents and earning expectedReturn. */
 export function account(type: AccountType, balanceCents: number, expectedReturn = 0): Account {
   nextId += 1
@@ -39,7 +56,7 @@ export function cash(balanceCents: number, expectedReturn = 0): Account {
 
 /** A contribution of a share of one income, plus an employer share. */
 export function percentOf(
-  income: YearlyAmount,
+  from: Income,
   into: Account,
   percent: number,
   employerPercent = 0,
@@ -49,18 +66,18 @@ export function percentOf(
     id: `contribution-${nextId}`,
     accountId: into.id,
     kind: 'percentOfIncome',
-    incomeId: income.id,
+    incomeId: from.id,
     percent,
     employerPercent,
   }
 }
 
-/** A fixed contribution every year from startAge through endAge. */
+/** A fixed contribution every year from startAge through endAge; null means until retirement. */
 export function fixed(
   into: Account,
   yearlyCents: number,
   startAge: number,
-  endAge = startAge,
+  endAge: number | null = startAge,
 ): Contribution {
   nextId += 1
   return {

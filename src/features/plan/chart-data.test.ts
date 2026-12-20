@@ -14,6 +14,7 @@ function row(age: number, endCents: number, preTaxCents = 0): YearRow {
     postTaxContributionsCents: 0,
     employerContributionsCents: 0,
     taxesCents: 0,
+    livingCents: 0,
     spendingCents: 0,
     experiencesCents: 0,
     extraSpendingCents: 0,

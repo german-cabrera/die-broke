@@ -7,7 +7,7 @@ import {
   runProjection,
   UNASSIGNED_CASH_ID,
 } from './projection'
-import { account, amount, cash, fixed, makePlan, percentOf } from './test/plan'
+import { account, amount, cash, fixed, income, makePlan, percentOf } from './test/plan'
 
 describe('runProjection', () => {
   it('compounds a balance with no money in or out', () => {
@@ -71,11 +71,13 @@ describe('runProjection', () => {
   })
 
   it('keeps every row balanced, chained, and split correctly across accounts', () => {
-    const salary = amount(9_000_000, 30, 50)
+    const salary = income(9_000_000, 30)
     const k401 = account('401k', 10_000_000, 0.05)
     const roth = account('roth', 3_000_000, 0.06)
     const plan = makePlan({
       endAge: 60,
+      retirementAge: 51,
+      retirementSpendingCents: null,
       taxRate: 0.22,
       accounts: [
         cash(2_000_000, 0.01),
@@ -84,9 +86,9 @@ describe('runProjection', () => {
         roth,
         account('home', 50_000_000, 0.03),
       ],
-      contributions: [percentOf(salary, k401, 0.1, 0.05), fixed(roth, 650_000, 30, 50)],
+      contributions: [percentOf(salary, k401, 0.1, 0.05), fixed(roth, 650_000, 30, null)],
       incomes: [salary],
-      spending: [amount(4_500_000, 30, 60)],
+      spending: [amount(500_000, 30, 60)],
       experiences: [amount(800_000, 35), amount(300_000, 40, 45)],
     })
     const { rows } = runProjection(plan, {
@@ -99,6 +101,7 @@ describe('runProjection', () => {
         r.incomeCents +
         r.employerContributionsCents -
         r.taxesCents -
+        r.livingCents -
         r.spendingCents -
         r.experiencesCents -
         r.extraSpendingCents
@@ -112,40 +115,50 @@ describe('runProjection', () => {
     })
     expect(rows[0].extraSpendingCents).toBe(150_000)
     expect(rows[1].extraSpendingCents).toBe(100_000)
-    // Retired from 51: the shortfall is withdrawn, so withdrawals appear.
+    // Working through 50: living money takes what savings leave, so nothing is left over.
+    expect(rows.slice(0, 21).every((r) => r.leftoverCents <= 0)).toBe(true)
+    // Retired from 51: the same living money, now withdrawn.
+    expect(rows[21].livingCents).toBe(rows[20].livingCents)
     expect(rows[21].withdrawalsCents).toBeGreaterThan(0)
   })
 
   it('matches the worked example in docs/engine.md', () => {
+    const brokerage = account('taxable', 25_000_000, 0.05)
     const plan = makePlan({
       startAge: 35,
       endAge: 35,
+      retirementAge: 55,
+      retirementSpendingCents: null,
       taxRate: 0.22,
-      accounts: [account('taxable', 25_000_000, 0.05)],
-      incomes: [amount(9_000_000, 35)],
-      spending: [amount(4_500_000, 35)],
+      accounts: [brokerage],
+      contributions: [fixed(brokerage, 1_200_000, 35, null)],
+      incomes: [income(9_000_000, 35)],
       experiences: [amount(800_000, 35)],
     })
 
     expect(runProjection(plan).rows[0]).toMatchObject({
       taxesCents: 1_980_000,
-      growthCents: 1_293_000,
-      endCents: 28_013_000,
+      livingCents: 5_820_000,
+      leftoverCents: -800_000,
+      withdrawalsCents: 800_000,
+      growthCents: 1_260_000,
+      endCents: 26_660_000,
     })
   })
 
   it('matches the 401k worked example in docs/engine.md', () => {
-    const salary = amount(9_000_000, 35)
+    const salary = income(9_000_000, 35)
     const brokerage = account('taxable', 25_000_000, 0.05)
     const k401 = account('401k', 0, 0.05)
     const plan = makePlan({
       startAge: 35,
       endAge: 35,
+      retirementAge: 55,
+      retirementSpendingCents: null,
       taxRate: 0.22,
       accounts: [brokerage, k401],
-      contributions: [percentOf(salary, k401, 0.1, 0.04)],
+      contributions: [percentOf(salary, k401, 0.1, 0.04), fixed(brokerage, 1_200_000, 35, null)],
       incomes: [salary],
-      spending: [amount(4_500_000, 35)],
       experiences: [amount(800_000, 35)],
     })
     const [row] = runProjection(plan).rows
@@ -154,14 +167,19 @@ describe('runProjection', () => {
       preTaxContributionsCents: 900_000,
       employerContributionsCents: 360_000,
       taxesCents: 1_782_000,
-      leftoverCents: 1_018_000,
-      endCents: 28_584_950,
+      livingCents: 5_118_000,
+      leftoverCents: -800_000,
+      endCents: 27_951_500,
     })
-    expect(row.accountEndCents).toEqual({ [brokerage.id]: 27_293_450, [k401.id]: 1_291_500 })
+    expect(row.accountEndCents).toEqual({ [brokerage.id]: 26_660_000, [k401.id]: 1_291_500 })
   })
 
   it('rejects an end age before the start age', () => {
     expect(() => runProjection(makePlan({ startAge: 40, endAge: 39 }))).toThrow(RangeError)
+  })
+
+  it('rejects a retirement age that is not a whole number', () => {
+    expect(() => runProjection(makePlan({ retirementAge: 55.5 }))).toThrow(RangeError)
   })
 })
 
@@ -388,6 +406,136 @@ describe('contributions', () => {
 
     expect(row.postTaxContributionsCents).toBe(0)
     expect(row.leftoverCents).toBe(1_000_000)
+  })
+})
+
+describe('living money', () => {
+  // Working at 30 and 31, retired from 32 unless a test says otherwise.
+  const working = { retirementAge: 32, retirementSpendingCents: null }
+
+  it('is the take-home pay your savings leave, while working', () => {
+    const savings = cash(0)
+    const plan = makePlan({
+      ...working,
+      endAge: 30,
+      taxRate: 0.2,
+      accounts: [savings],
+      contributions: [fixed(savings, 600_000, 30, null)],
+      incomes: [income(5_000_000, 30)],
+    })
+
+    // Take-home 50,000 - 10,000 = 40,000, of which 6,000 is saved.
+    expect(runProjection(plan).rows[0]).toMatchObject({
+      livingCents: 3_400_000,
+      leftoverCents: 0,
+      endCents: 600_000,
+    })
+  })
+
+  it('is never below zero: savings beyond take-home pay are withdrawn', () => {
+    const savings = cash(2_000_000)
+    const roth = account('roth', 0)
+    const plan = makePlan({
+      ...working,
+      endAge: 30,
+      accounts: [savings, roth],
+      contributions: [fixed(roth, 1_500_000, 30)],
+      incomes: [income(1_000_000, 30)],
+    })
+    const [row] = runProjection(plan).rows
+
+    expect(row).toMatchObject({ livingCents: 0, withdrawalsCents: 500_000, endCents: 3_000_000 })
+    expect(row.accountEndCents).toEqual({ [savings.id]: 1_500_000, [roth.id]: 1_500_000 })
+  })
+
+  it('leaves other costs and experiences to be paid from accounts while working', () => {
+    const plan = makePlan({
+      ...working,
+      endAge: 30,
+      accounts: [cash(3_000_000)],
+      incomes: [income(5_000_000, 30)],
+      spending: [amount(1_000_000, 30)],
+      experiences: [amount(500_000, 30)],
+    })
+
+    expect(runProjection(plan).rows[0]).toMatchObject({
+      livingCents: 5_000_000,
+      withdrawalsCents: 1_500_000,
+      endCents: 1_500_000,
+    })
+  })
+
+  it("keeps the last working year's amount once retired, unless retirement spending is set", () => {
+    const savings = cash(10_000_000)
+    const plan = makePlan({
+      ...working,
+      taxRate: 0.2,
+      accounts: [savings],
+      contributions: [fixed(savings, 400_000, 30, null)],
+      incomes: [income(5_000_000, 30)],
+    })
+    const { rows } = runProjection(plan)
+
+    // The salary and the savings stop at retirement, and living money carries on.
+    expect(rows.map((r) => [r.incomeCents, r.postTaxContributionsCents, r.livingCents])).toEqual([
+      [5_000_000, 400_000, 3_600_000],
+      [5_000_000, 400_000, 3_600_000],
+      [0, 0, 3_600_000],
+    ])
+    expect(rows.map((r) => r.endCents)).toEqual([10_400_000, 10_800_000, 7_200_000])
+
+    const set = runProjection({ ...plan, retirementSpendingCents: 2_000_000 }).rows[2]
+    expect(set).toMatchObject({ livingCents: 2_000_000, endCents: 8_800_000 })
+  })
+
+  it('moves income and savings that end at retirement with the retirement age', () => {
+    const salary = income(5_000_000, 30)
+    const k401 = account('401k', 0)
+    const plan = makePlan({
+      ...working,
+      accounts: [cash(0), k401],
+      contributions: [percentOf(salary, k401, 0.1)],
+      incomes: [salary, income(100_000, 30, 32)],
+    })
+    const byAge = (retirementAge: number) =>
+      runProjection({ ...plan, retirementAge }).rows.map((r) => [
+        r.incomeCents,
+        r.preTaxContributionsCents,
+      ])
+
+    expect(byAge(32)).toEqual([
+      [5_100_000, 500_000],
+      [5_100_000, 500_000],
+      [100_000, 0],
+    ])
+    // Retiring a year earlier ends the salary, and its 401k savings, a year
+    // earlier. The income with its own end age doesn't move.
+    expect(byAge(31)).toEqual([
+      [5_100_000, 500_000],
+      [100_000, 0],
+      [100_000, 0],
+    ])
+  })
+
+  it('is your retirement spending from the first year when already retired, or 0 if unset', () => {
+    const plan = makePlan({
+      endAge: 30,
+      retirementAge: 25,
+      retirementSpendingCents: 1_000_000,
+      accounts: [cash(5_000_000)],
+      // A salary that ended at retirement, and Social Security with its own ages.
+      incomes: [income(9_000_000, 20), income(400_000, 30, 30)],
+    })
+
+    expect(runProjection(plan).rows[0]).toMatchObject({
+      incomeCents: 400_000,
+      livingCents: 1_000_000,
+      endCents: 4_400_000,
+    })
+    expect(runProjection({ ...plan, retirementSpendingCents: null }).rows[0]).toMatchObject({
+      livingCents: 0,
+      endCents: 5_400_000,
+    })
   })
 })
 
