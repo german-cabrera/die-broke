@@ -39,19 +39,13 @@ export const experienceSchema = z.object({ ...baseFields, ...experienceFields })
 export type ExperienceInput = z.infer<typeof experienceInputSchema>
 export type Experience = z.infer<typeof experienceSchema>
 
-// Profile: one per user, holding the plan-wide settings.
-const profileFields = {
+// Profile: one per user, holding the plan-wide settings. The About you and
+// Retirement cards each edit their own part of it.
+const aboutYouFields = {
   /** YYYY-MM-DD. */
   birthDate: z.iso.date(),
   /** The last age to plan for. */
   endAge: age,
-  /**
-   * The first age you're retired. Income and savings set to stop when you
-   * retire end the year before.
-   */
-  retirementAge: age,
-  /** What you live on each year once retired; null keeps what you lived on just before. */
-  retirementSpendingCents: cents.nullable(),
   /** The safety cushion: the portfolio should never end a year below this. */
   floorCents: cents,
   /** What you want left at endAge; 0 means die with zero. */
@@ -59,16 +53,30 @@ const profileFields = {
   /** Flat effective tax rate on income, as a fraction: 0.22 means 22%. */
   taxRate: z.number().min(0).max(0.99),
 }
+const retirementFields = {
+  /**
+   * The first age you're retired. Income and savings set to stop when you
+   * retire end the year before.
+   */
+  retirementAge: age,
+  /** What you live on each year once retired; null keeps what you lived on just before. */
+  retirementSpendingCents: cents.nullable(),
+}
 const retiresInPlan = {
   check: (value: { retirementAge: number; endAge: number }) => value.retirementAge <= value.endAge,
   message: { message: 'Retire at or before the end of your plan', path: ['retirementAge'] },
 }
+export const aboutYouInputSchema = z.object(aboutYouFields)
+export const retirementInputSchema = z.object(retirementFields)
+/** A whole profile, checked on every save whichever part changed. */
 export const profileInputSchema = z
-  .object(profileFields)
+  .object({ ...aboutYouFields, ...retirementFields })
   .refine(retiresInPlan.check, retiresInPlan.message)
 export const profileSchema = z
-  .object({ ...baseFields, ...profileFields })
+  .object({ ...baseFields, ...aboutYouFields, ...retirementFields })
   .refine(retiresInPlan.check, retiresInPlan.message)
+export type AboutYouInput = z.infer<typeof aboutYouInputSchema>
+export type RetirementInput = z.infer<typeof retirementInputSchema>
 export type ProfileInput = z.infer<typeof profileInputSchema>
 export type Profile = z.infer<typeof profileSchema>
 

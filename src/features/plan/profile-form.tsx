@@ -1,24 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 
 import { FormButtons, FormError, TextField } from '@/components/field'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { saveProfile, type Profile, type ProfileInput } from '@/data'
+import { saveProfile, type AboutYouInput, type Profile } from '@/data'
 import { errorMessage } from '@/lib/errors'
-import { formatDollars } from '@/lib/money'
 
 import { profileFormSchema, profileFormValues } from './form-schemas'
 
-interface ProfileFormProps {
-  profile: Profile | null
-  /** What you live on in your last working year: what blank retirement spending keeps. */
-  lastWorkingLivingCents: number | null
-}
-
-/** About you: the settings for the whole plan. */
-export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProps) {
+/** About you: the settings for the whole plan. Retirement has its own card. */
+export function ProfileForm({ profile }: { profile: Profile | null }) {
   const id = useId()
+  const retirementAge = profile?.retirementAge ?? null
+  const schema = useMemo(() => profileFormSchema(retirementAge), [retirementAge])
   const {
     register,
     handleSubmit,
@@ -27,11 +22,11 @@ export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProp
     setError,
     formState: { errors, isDirty, isSubmitting, isSubmitSuccessful },
   } = useForm({
-    resolver: zodResolver(profileFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: profileFormValues(profile),
   })
 
-  async function onSubmit(values: ProfileInput) {
+  async function onSubmit(values: AboutYouInput) {
     try {
       await saveProfile(values)
       // What's on screen is now saved, so it becomes the new starting point
@@ -65,27 +60,6 @@ export function ProfileForm({ profile, lastWorkingLivingCents }: ProfileFormProp
               hint="Your life expectancy, or a little past it."
               error={errors.endAge?.message}
               {...register('endAge')}
-            />
-            <TextField
-              id={`${id}-retirementAge`}
-              label="Retirement age"
-              inputMode="numeric"
-              hint="The first year you no longer work. Income and savings set to stop when you retire end the year before."
-              error={errors.retirementAge?.message}
-              {...register('retirementAge')}
-            />
-            <TextField
-              id={`${id}-retirementSpending`}
-              label="Spending in retirement ($ a year)"
-              inputMode="decimal"
-              placeholder="Same as before retiring"
-              hint={
-                lastWorkingLivingCents === null
-                  ? "What you'll live on once retired. Leave blank to keep living on what you do in your last working year."
-                  : `What you'll live on once retired. Leave blank to keep living on what you do in your last working year: about ${formatDollars(lastWorkingLivingCents)}.`
-              }
-              error={errors.retirementSpending?.message}
-              {...register('retirementSpending')}
             />
             <TextField
               id={`${id}-floor`}

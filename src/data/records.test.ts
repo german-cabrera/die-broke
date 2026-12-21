@@ -6,8 +6,8 @@ import { listContributions, saveContribution } from './contributions'
 import { db, LOCAL_USER_ID } from './db'
 import { listExperiences, saveExperience } from './experiences'
 import { deleteIncome, listIncomes, saveIncome } from './incomes'
-import { getProfile, saveProfile } from './profile'
-import type { AccountInput, ProfileInput } from './schemas'
+import { getProfile, saveProfile, saveRetirement } from './profile'
+import type { AboutYouInput, AccountInput } from './schemas'
 import { listSpending, saveSpending } from './spending'
 
 const account: AccountInput = {
@@ -17,11 +17,9 @@ const account: AccountInput = {
   expectedReturn: 0.05,
 }
 
-const profile: ProfileInput = {
+const profile: AboutYouInput = {
   birthDate: '1991-06-15',
   endAge: 95,
-  retirementAge: 60,
-  retirementSpendingCents: null,
   floorCents: 0,
   targetEndingCents: 0,
   taxRate: 0.22,
@@ -130,21 +128,46 @@ describe('profile', () => {
     expect(await getProfile()).toMatchObject({ endAge: 90 })
   })
 
-  it('stores a retirement age and an optional retirement spending', async () => {
-    await saveProfile({ ...profile, retirementAge: 55, retirementSpendingCents: 5_000_000 })
+  it('starts retiring at 65 with spending left blank, or when a shorter plan ends', async () => {
+    await saveProfile(profile)
+    expect(await getProfile()).toMatchObject({ retirementAge: 65, retirementSpendingCents: null })
+
+    await db.profiles.clear()
+    await saveProfile({ ...profile, endAge: 60 })
+    expect(await getProfile()).toMatchObject({ retirementAge: 60 })
+  })
+
+  it('saves About you and Retirement without overwriting each other', async () => {
+    await saveProfile(profile)
+    await saveRetirement({ retirementAge: 55, retirementSpendingCents: 5_000_000 })
+    await saveProfile({ ...profile, endAge: 90 })
+
     expect(await getProfile()).toMatchObject({
+      endAge: 90,
       retirementAge: 55,
       retirementSpendingCents: 5_000_000,
     })
 
-    await saveProfile({ ...profile, retirementSpendingCents: null })
-    expect(await getProfile()).toMatchObject({ retirementAge: 60, retirementSpendingCents: null })
+    await saveRetirement({ retirementAge: 60, retirementSpendingCents: null })
+    expect(await getProfile()).toMatchObject({ endAge: 90, retirementSpendingCents: null })
   })
 
-  it('rejects a retirement age after the end of the plan', async () => {
-    await expect(saveProfile({ ...profile, retirementAge: 96 })).rejects.toThrow(
+  it('keeps retirement within the plan, whichever card saves', async () => {
+    await saveProfile(profile)
+    await expect(
+      saveRetirement({ retirementAge: 96, retirementSpendingCents: null }),
+    ).rejects.toThrow('Retire at or before the end of your plan')
+
+    await saveRetirement({ retirementAge: 70, retirementSpendingCents: null })
+    await expect(saveProfile({ ...profile, endAge: 65 })).rejects.toThrow(
       'Retire at or before the end of your plan',
     )
+  })
+
+  it('needs About you before Retirement', async () => {
+    await expect(
+      saveRetirement({ retirementAge: 60, retirementSpendingCents: null }),
+    ).rejects.toThrow('Save About you first')
   })
 
   it('rejects a birth date that is not YYYY-MM-DD', async () => {

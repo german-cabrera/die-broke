@@ -108,6 +108,7 @@ Tests in `projection.test.ts` run both examples, so this document and the code c
 `runProjection` returns one row per year, totalled across your counted accounts:
 
 - `age`, `startCents`, `incomeCents`, `taxesCents`, `growthCents`, `endCents`
+- `incomeTaxCents`: the part of `taxesCents` that's on income, as a paycheck shows it; the rest is tax on 401k withdrawals
 - `livingCents`: what you live on; `spendingCents`: other costs; `experiencesCents`
 - `preTaxContributionsCents`, `postTaxContributionsCents`, `employerContributionsCents`
 - `leftoverCents`: positive is saved, negative is a shortfall; never positive while working

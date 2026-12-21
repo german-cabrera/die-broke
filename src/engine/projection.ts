@@ -287,6 +287,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
       postTaxContributionsCents,
       employerContributionsCents,
       taxesCents: incomeTaxCents + withdrawalTaxCents,
+      incomeTaxCents,
       livingCents,
       spendingCents,
       experiencesCents,

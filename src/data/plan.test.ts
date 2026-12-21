@@ -150,8 +150,6 @@ describe('loadPlanRecords', () => {
     await saveProfile({
       birthDate: '1991-06-15',
       endAge: 95,
-      retirementAge: 60,
-      retirementSpendingCents: null,
       floorCents: 0,
       targetEndingCents: 0,
       taxRate: 0.2,
