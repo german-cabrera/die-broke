@@ -111,12 +111,15 @@ export function totals(byTax: Record<TaxTreatment, number[]>): number[] {
 
 /**
  * The frame a range should end up at: every year's amounts, and a view
- * that fits the years in range, with room for the cushion when it's shown.
+ * that fits the years in range, with room for the cushion when it's shown
+ * and for any totals to compare with.
  */
 export function targetFrame(
   points: ChartPoint[],
   range: { fromAge: number; toAge: number },
   showCushion: boolean,
+  /** Other totals the view must fit, such as the plan before an edit. */
+  compare?: { ages: number[]; totals: number[] },
 ) {
   const byTax = {
     taxable: points.map((p) => p.taxableCents),
@@ -133,6 +136,11 @@ export function targetFrame(
       high = Math.max(high, band.lower[i], band.upper[i])
     }
     if (showCushion) high = Math.max(high, point.floorCents)
+  })
+  compare?.ages.forEach((age, i) => {
+    if (age < range.fromAge || age > range.toAge) return
+    low = Math.min(low, compare.totals[i])
+    high = Math.max(high, compare.totals[i])
   })
   const y = niceTicks(low, high)
   const frame: Frame = {

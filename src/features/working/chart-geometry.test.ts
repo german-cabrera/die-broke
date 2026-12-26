@@ -101,6 +101,13 @@ describe('targetFrame', () => {
     expect(hidden.maxCents).toBeLessThan(500_000_00)
   })
 
+  it('makes room for totals to compare with, in range', () => {
+    const compare = { ages: [27, 28, 40], totals: [900_000_00, 0, 5_000_000_00] }
+    const view = targetFrame(points, { fromAge: 27, toAge: 28 }, false, compare).frame.view
+    expect(view.maxCents).toBeGreaterThanOrEqual(900_000_00)
+    expect(view.maxCents).toBeLessThan(5_000_000_00)
+  })
+
   it('reaches below zero for an overdrawn year', () => {
     expect(targetFrame(points, { fromAge: 27, toAge: 29 }, false).frame.view.minCents).toBeLessThan(
       0,
