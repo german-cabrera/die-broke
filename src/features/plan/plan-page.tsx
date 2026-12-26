@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ComponentType } from 'react'
 
 import { RecordList } from '@/components/record-list'
 import {
@@ -25,7 +25,7 @@ import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
 import { PaycheckBreakdown } from './paycheck-breakdown'
 import { ProfileForm } from './profile-form'
-import { ProjectionCard } from './projection-card'
+import { ProjectionCard, type ProjectionCardProps } from './projection-card'
 import { stopsAtRetirement } from './retirement'
 import { RetirementCard } from './retirement-card'
 import { SpendingForm } from './spending-form'
@@ -33,8 +33,15 @@ import { SpendingForm } from './spending-form'
 const ages = (from: number, through: number | null) =>
   through === null ? `from ${from} until you retire` : `ages ${from}–${through}`
 
-/** Everything the projection needs, entered and edited in one place. */
-export function PlanPage() {
+/**
+ * Everything the projection needs, entered and edited in one place. The
+ * working copy passes its own projection card; the rest is shared.
+ */
+export function PlanPage({
+  projectionCard: ProjectionView = ProjectionCard,
+}: {
+  projectionCard?: ComponentType<ProjectionCardProps>
+}) {
   const profile = useProfile()
   const accounts = useAccounts()
   const incomes = useIncomes()
@@ -68,7 +75,7 @@ export function PlanPage() {
 
   return (
     <div className="grid gap-6">
-      <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
+      <ProjectionView plan={plan} projection={projection} experiences={experiences} />
       {profile !== undefined && <ProfileForm profile={profile} />}
       <RecordList
         title="Accounts"
