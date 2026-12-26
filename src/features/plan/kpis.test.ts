@@ -97,7 +97,7 @@ describe('planKpis', () => {
 
 describe('formatKpiAmount', () => {
   it('formats balances, yearly and monthly amounts', () => {
-    expect(formatKpiAmount(1_528_367_00, null)).toBe('$1.5M')
+    expect(formatKpiAmount(1_528_367_00, null)).toBe('$1.53M')
     expect(formatKpiAmount(902_516, 'year')).toBe('+$9,025/yr')
     expect(formatKpiAmount(-500_000, 'year')).toBe('−$5,000/yr')
     expect(formatKpiAmount(672_500, 'month')).toBe('$6,725/mo')
