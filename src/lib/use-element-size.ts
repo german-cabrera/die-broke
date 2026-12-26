@@ -7,8 +7,10 @@ export function useElementSize() {
     if (!element) return
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const width = Math.round(entry.contentRect.width)
-        const height = Math.round(entry.contentRect.height)
+        // The border box: padding and borders included.
+        const [box] = entry.borderBoxSize
+        const width = Math.round(box.inlineSize)
+        const height = Math.round(box.blockSize)
         setSize((last) =>
           last.width === width && last.height === height ? last : { width, height },
         )
