@@ -12,12 +12,15 @@ impactOf(plan, experienceId) // the plan with and without one experience
 ## Units
 
 - **Money** is integer cents of **today's dollars**. Nothing is inflated, so a $6,000 trip at 60 means $6,000 of today's spending power.
-- **Rates** are yearly fractions after inflation ("real"): `0.05` means 5% above inflation.
+- **Rates** are yearly fractions, entered **before inflation**, the way they're quoted: `0.1` means 10%. The engine takes inflation out of returns and raises itself (see [Inflation and raises](#inflation-and-raises)).
 - **Ages** are whole years. A projection covers every age from `startAge` (this year) to `endAge`, inclusive.
 
 ## Entering your numbers
 
-- **Income:** gross, before tax and anything else comes out of your paycheck. A salary usually ends when you retire, and the engine can end it there for you.
+- **Income:** gross, before tax and anything else comes out of your paycheck, in today's dollars. A salary usually ends when you retire, and the engine can end it there for you.
+- **Raise:** each income's yearly raise, before inflation. Leave it blank to keep up with inflation, like Social Security; use 0 for a pension with no cost-of-living increase.
+- **Expected return:** each account's yearly return, before inflation. New accounts start at 10% if invested (about the S&P 500's long-run average) and 0% for cash (what checking pays).
+- **Inflation:** one rate for the whole plan, 3% to start, about the long-run US average.
 - **Retirement age:** the first age you're retired. Before it, the engine works out what you live on from your pay and your savings; from it, you live on your retirement spending.
 - **Tax rate:** your effective rate, which is last year's total tax (federal, state and FICA) ÷ gross income. Your deductions are already in it, because they lowered that tax. For example, $100,000 of salary with a $22,550 total tax bill gives 22.55%.
 - **Your 401k:** add it under Savings as a share of your salary: your share (say 10%) and your employer's match (say 4%). Your share comes out before tax.
@@ -46,9 +49,11 @@ leftover   = take-home − post-tax − living − other costs − experiences
 - **Living money** while working is whatever your savings leave. Once retired, it's your retirement spending, or by default what you lived on in your last working year. A salary or a savings amount set to end at retirement stops the year before your retirement age.
 - **A positive leftover** goes to your leftover account. While working it's never positive, because living money takes the rest.
 - **A negative leftover** is a shortfall, withdrawn from your accounts in order: cash, then brokerage, then 401k, then Roth. 401k money is taxed as it comes out, so it takes `needed ÷ (1 − taxRate)` to net what's needed, and the difference counts as tax. Whatever no account can cover takes the leftover account below zero. While working, the shortfall is your other costs and experiences: they come out of your accounts, not your paycheck.
-- **Each account grows** at its own return: `growth = round(max(start + flows / 2, 0) × return)`, where flows is everything put into or taken out of that account this year.
+- **Each account grows** at its own return after inflation: `growth = round(max(start + flows / 2, 0) × real return)`, where flows is everything put into or taken out of that account this year.
 
 The next year starts where this one ended. Each amount is rounded to the cent as it's computed, so every row adds up exactly.
+
+The worked examples here set inflation to 0, so every rate is used as given.
 
 **A worked year.** At 35 you have $250,000 in a brokerage account earning 5%, a $90,000 salary taxed at 22%, and you plan to retire at 55. You put $12,000 a year into the brokerage account, and you take an $8,000 trip. With no cash account, the trip is withdrawn from the brokerage account:
 
@@ -85,16 +90,36 @@ The 401k adds $12,915 to your accounts but lowers what you live on by only $7,02
 
 Tests in `projection.test.ts` run both examples, so this document and the code can't drift apart.
 
+## Inflation and raises
+
+Results stay in today's dollars, so the engine turns each rate entered before inflation into one after it:
+
+```
+real rate = (1 + rate) ÷ (1 + inflation) − 1
+```
+
+It's not just the rate minus inflation: a dollar earning 10% is worth $1.10 a year later, which buys what $1.10 ÷ 1.03 buys today. The result is rounded to 12 decimals to clear floating-point noise, so 8.15% with 3% inflation is exactly 5% (`realRate` in the code).
+
+- **Returns:** $100,000 at 10% with 3% inflation grows by 1.10 ÷ 1.03 − 1 = 6.796%, or $6,796.12 of today's dollars in a year. Cash at 0% loses $291.26 of every $10,000.
+- **Raises:** each income is `amount × (1 + real raise) ^ years`, counted from its first projected year: its start age, or now if it has already started. A $100,000 salary with 5% raises and 3% inflation is $101,941.75 next year and $103,921.20 the year after. Each year is worked out from the amount you entered, so rounding never builds up.
+- **Blank raise:** the income keeps up with inflation, so it's flat in today's dollars.
+- **A 0% raise:** the income loses value. A $20,000 pension with no cost-of-living increase is worth $19,417.48 of today's dollars in its second year.
+- **Savings as a share of an income** grow with it. Fixed savings, other costs, experiences and retirement spending stay flat in today's dollars: they keep up with inflation.
+
+Tests in `projection.test.ts` run these examples too.
+
 ## Accounts
 
 - **Account types and how they're taxed:** cash and brokerage money is already taxed; 401k (or traditional IRA) money is pre-tax, taxed when it comes out; Roth money is never taxed again. Each row reports end balances grouped this way (`endByTaxCents`), so you can see how much of your portfolio is pre-tax.
 - **Your home is left out.** You can't spend it without selling it, so it's never counted or withdrawn.
-- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's your first cash account, otherwise your first brokerage account. With neither, the engine adds an empty cash account earning 0% (`UNASSIGNED_CASH_ID`).
-- **The average return** (`expectedReturn`, shown next to spendable) weights each account's return by its starting balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
+- **The leftover account** takes any surplus, such as Social Security that's more than you spend, and is where an uncovered shortfall shows. It's your first cash account, otherwise your first brokerage account. With neither, the engine adds an empty cash account that keeps up with inflation, 0% after it (`UNASSIGNED_CASH_ID`).
+- **The average return** (`expectedReturn`, shown next to spendable) weights each account's return before inflation by its starting balance. For example, $100,000 of cash at 0% plus $300,000 invested at 8% gives 6%. If every balance is zero, it's the plain average; with no accounts, it's 0%.
 
 ## Assumptions, and why
 
 - **Savings first.** You say what you save into each account, which is how paychecks and savings plans actually work, and the rest of your take-home pay is what you live on. Most people know what they save far better than what they spend, and leaving something out errs on the cautious side: unlisted savings count as spent, not saved.
+- **Rates before inflation, results after it.** Returns and raises are quoted before inflation, so that's how they're entered; results in today's dollars are what you can compare with your life now.
+- **Amounts are today's dollars, and raises start now.** An income that started years ago isn't raised for those years: the amount you enter is what it is today.
 - **Retirement spending defaults to what you live on just before retiring.** It's the simplest honest guess, and you can set your own. Spending often falls with age; a curve for that is a later option.
 - **Other costs and experiences are on top.** They're the choices the app is for, so their cost always shows up in your balances, even while you're working.
 - **A fixed withdrawal order.** Already-taxed money first, Roth last, which is the conventional default and keeps the tax-free money growing longest.
@@ -138,7 +163,7 @@ They work by binary search. More spending never raises a balance, so there's a b
 
 For example, $30,000 with no growth over three years gives $10,000 a year, or $30,000 this year. Add a $5,000 floor and $30,000 of income arriving at 32, and the answer every year is only $2,500. The floor at 31 is the limit, even though the total would allow much more.
 
-**It's only as safe as the return it assumes.** Every account earns exactly its expected return every year, so the app shows this number alongside that return ("spendable at 5%"), not as a guarantee.
+**It's only as safe as the return it assumes.** Every account earns exactly its expected return every year, so the app shows this number alongside that return ("Assumes 9% a year before inflation"), not as a guarantee.
 
 ## Impact of an experience
 
@@ -157,7 +182,7 @@ For example, $30,000 with no growth over three years gives $10,000 a year, or $3
 - **The home never becomes money,** even if you'd sell or downsize.
 - **Living money while working is what your savings leave.** A raise is all spent unless your savings rise too: a share of income rises with it, a fixed amount doesn't.
 - **Retirement spending is one flat amount** for every retired year, unless you add other costs.
-- **Everything inflates equally.** Healthcare that rises faster than inflation, for example, isn't modeled.
+- **One inflation rate for everything.** Incomes can beat or trail it through their raises, but everything else keeps up with it exactly. Healthcare that rises faster than inflation, for example, isn't modeled.
 - **Steps are yearly,** with no annuities, Social Security claiming choices or gifting.
 
 ## Checking it against a spreadsheet
@@ -169,7 +194,7 @@ Age | Start | Income | Tax | Saved | Living | Other | Experiences | Leftover | G
 Tax      = ROUND(Income * TaxRate, 2)
 Living   = MAX(Income - Tax - Saved, 0) while working, your retirement spending after
 Leftover = Income - Tax - Saved - Living - Other - Experiences
-Growth   = ROUND(MAX(Start + (Saved + Leftover) / 2, 0) * Return, 2)
+Growth   = ROUND(MAX(Start + (Saved + Leftover) / 2, 0) * Real, 2)   with Real = (1 + Return) / (1 + Inflation) - 1
 End      = Start + Saved + Leftover + Growth   (next row's Start = this row's End)
 ```
 
@@ -178,7 +203,7 @@ With more accounts, give each account its own Start, Flows, Growth and End colum
 ## Code map
 
 - `types.ts`: the plan, rows and summary types
-- `projection.ts`: `runProjection`, `leftoverAccount`, `averageReturn`, `afterTaxCents`
+- `projection.ts`: `runProjection`, `realRate`, `leftoverAccount`, `averageReturn`, `afterTaxCents`
 - `spendable.ts`: the spendable search
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only

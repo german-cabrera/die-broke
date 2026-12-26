@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -61,7 +61,7 @@ src/
 - Screens never touch storage directly. They call hooks in `src/data` (`useExperiences()`, `saveExperience()`), so storage can be swapped without changing screens.
 - The engine is pure: the same inputs always give the same outputs, with no React, Dexie or network code.
 - Money is stored as integer cents.
-- Projections are in today's dollars (adjusted for inflation).
+- Projections are in today's dollars (adjusted for inflation). Rates are entered before inflation, and the engine takes it out.
 - Every record has an app-generated UUID and a `userId` (a fixed local id for now), so moving to Supabase needs no reshaping.
 - What-if changes live in Zustand and never touch saved data unless saved as a scenario.
 
@@ -69,8 +69,9 @@ src/
 
 `src/engine` is pure TypeScript: a plan goes in, and yearly rows and a summary come out. The full model, with formulas, a worked example and its limitations, is in **[docs/engine.md](docs/engine.md)**.
 
-- **Accounts:** each account is tracked separately and grows at its own return. Your home isn't counted. Balances are also reported as pre-tax (401k), Roth and taxable.
+- **Accounts:** each account is tracked separately and grows at its own return, after inflation. Your home isn't counted. Balances are also reported as pre-tax (401k), Roth and taxable.
 - **Savings first:** you say what you save into each account, as a share of an income (a 401k with an employer match, say) or a fixed amount. 401k savings come out of pay before tax; the rest come out of take-home pay. Whatever take-home pay is left is what you live on, so you never list your expenses.
+- **Inflation and raises:** returns and raises are entered before inflation and turned into after-inflation rates. Each income has a yearly raise; blank keeps up with inflation, like Social Security, and 0 makes a pension without cost-of-living increases lose value.
 - **Retirement:** at your retirement age, salaries and savings set to end then stop, and you live on your retirement spending: by default, what you lived on just before.
 - **Cash flow:** other costs and experiences are paid on top of what you live on, out of your accounts. A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it comes out), then Roth. A surplus, such as Social Security beyond what you spend, goes to your leftover account (checking by default).
 - **Timing:** year by year from your current age to your end age. Returns are earned on each account's start-of-year balance plus half the year's flows, and a negative balance earns nothing.
@@ -84,10 +85,10 @@ src/
 
 The Zod schemas in `src/data/schemas.ts` define every record, and every write is checked against them. Each record also has `id`, `userId`, `createdAt` and `updatedAt`.
 
-- **profile** (one per user): birth date, end age, retirement age, retirement spending (blank keeps what you lived on before retiring), safety cushion (`floorCents`), target ending balance, tax rate. The age your high-energy years end arrives with milestone 4.
-- **accounts:** name, type (cash, brokerage, 401k, Roth, home), balance, expected return
+- **profile** (one per user): birth date, end age, retirement age, retirement spending (blank keeps what you lived on before retiring), safety cushion (`floorCents`), target ending balance, tax rate, inflation. The age your high-energy years end arrives with milestone 4.
+- **accounts:** name, type (cash, brokerage, 401k, Roth, home), balance, expected return before inflation
 - **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount (entered per month) with a start age and an end age or "at retirement"
-- **income:** name, yearly amount before tax, start age, end age or "at retirement" (salary, Social Security, pension)
+- **income:** name, yearly amount before tax in today's dollars, start age, end age or "at retirement", yearly raise before inflation (blank keeps up with inflation) (salary, Social Security, pension)
 - **spending** (shown as Other costs): costs on top of what you live on, like college or a car. Name, kind (survival or lifestyle), yearly amount, start age, end age
 - **buckets:** name, start age, end age
 - **experiences:** title, cost, one-off or recurring, bucket or target age, physical intensity (1–5), people, priority, status, rating
