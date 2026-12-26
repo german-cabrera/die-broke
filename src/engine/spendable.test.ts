@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { runProjection } from './projection'
-import { spendableEveryYear, spendableThisYear } from './spendable'
+import { spendableEveryYear, spendableInRetirement, spendableThisYear } from './spendable'
 import { amount, cash, income, makePlan } from './test/plan'
 
 describe('spendableEveryYear', () => {
@@ -75,5 +75,40 @@ describe('spendableThisYear', () => {
 
     expect(runProjection(plan, { extraFirstYearCents: extra }).summary.onTrack).toBe(true)
     expect(runProjection(plan, { extraFirstYearCents: extra + 1 }).summary.onTrack).toBe(false)
+  })
+})
+
+describe('spendableInRetirement', () => {
+  // Working at 30 with nothing coming in, retired at 31 and 32 on $30,000.
+  const plan = makePlan({ retirementAge: 31, accounts: [cash(3_000_000)] })
+
+  it('splits what you have across the retired years', () => {
+    expect(spendableInRetirement(plan)).toBe(1_500_000)
+  })
+
+  it('keeps the cushion and the target', () => {
+    expect(spendableInRetirement({ ...plan, floorCents: 400_000 })).toBe(1_300_000)
+    expect(spendableInRetirement({ ...plan, targetEndingCents: 1_000_000 })).toBe(1_000_000)
+  })
+
+  it('is the exact boundary of being on track, to the cent', () => {
+    const growing = { ...plan, endAge: 60, accounts: [cash(100_000_000, 0.07)] }
+    const most = spendableInRetirement(growing)
+    const onTrack = (cents: number) =>
+      runProjection({ ...growing, retirementSpendingCents: cents }).summary.onTrack
+
+    expect(most).not.toBeNull()
+    expect(onTrack(most ?? 0)).toBe(true)
+    expect(onTrack((most ?? 0) + 1)).toBe(false)
+  })
+
+  it('is null when a working year is already below the cushion', () => {
+    expect(spendableInRetirement({ ...plan, floorCents: 5_000_000 })).toBeNull()
+  })
+
+  it('has no limit when income covers any spending', () => {
+    const covered = makePlan({ retirementAge: 30, incomes: [income(1e15, 30, 32)] })
+
+    expect(spendableInRetirement(covered)).toBe(Infinity)
   })
 })

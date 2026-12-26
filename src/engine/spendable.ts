@@ -47,10 +47,33 @@ function largestOnTrack(plan: Plan, extra: (cents: number) => ProjectionOptions)
   for (let i = 0; i < 10 && onTrack(high); i++) high *= 2
   if (onTrack(high)) return Infinity
 
-  // Invariant: low is on track, high isn't.
+  return largestBetween(onTrack, low, high)
+}
+
+/**
+ * The most you could spend a year once retired, in place of your retirement
+ * spending, and stay on track: no year below the floor, and an ending at or
+ * above the target. null if even spending nothing wouldn't do it, and
+ * Infinity if every amount tried works.
+ *
+ * Like spendableEveryYear, it assumes every account earns its expected
+ * return every year.
+ */
+export function spendableInRetirement(plan: Plan): number | null {
+  const onTrack = (cents: number) =>
+    runProjection({ ...plan, retirementSpendingCents: cents }).summary.onTrack
+  if (!onTrack(0)) return null
+  let high = Math.max(plan.retirementSpendingCents ?? 0, 10_000_000)
+  for (let i = 0; i < 20 && onTrack(high); i++) high *= 2
+  if (onTrack(high)) return Infinity
+  return largestBetween(onTrack, 0, high)
+}
+
+/** Binary search between low, which passes, and high, which doesn't: the largest whole number of cents that passes. */
+function largestBetween(passes: (cents: number) => boolean, low: number, high: number): number {
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2)
-    if (onTrack(middle)) low = middle
+    if (passes(middle)) low = middle
     else high = middle
   }
   return low

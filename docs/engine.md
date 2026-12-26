@@ -6,6 +6,8 @@ The engine turns a plan (your accounts, savings, income, retirement age and expe
 runProjection(plan) // yearly rows + summary
 spendableEveryYear(plan) // most you could add to spending every year
 spendableThisYear(plan) // most you could spend extra this year only
+spendableInRetirement(plan) // most you could spend a year once retired
+retirementNeed(plan) // your number: the least you need when you retire
 impactOf(plan, experienceId) // the plan with and without one experience
 ```
 
@@ -176,6 +178,18 @@ For example, $30,000 with no growth over three years gives $10,000 a year, or $3
 
 **It's only as safe as the return it assumes.** Every account earns exactly its expected return every year, so the app shows this number alongside that return ("Assumes 9% a year before inflation"), not as a guarantee.
 
+`spendableInRetirement` asks the retirement question instead: the most you could spend a year once retired, in place of your retirement spending, and stay on track. It uses the same search, from zero up. For example, $30,000 with no growth, one working year with nothing coming in and two retired years, gives $15,000 a year. A $4,000 cushion makes it $13,000. If a working year is already below the cushion, no retirement spending fixes it, so the answer is null.
+
+## Your number
+
+`retirementNeed` finds the least you need when you retire, in today's dollars, for every retired year to end at or above the safety cushion and the plan to end at or above the target. If you're retired already, it's what you need now.
+
+It runs the projection with `balanceAtRetirementCents`, which sets the total at the start of retirement and keeps each account's share of what you're on pace for. If there's nothing to take shares from, it all goes to the leftover account. It then searches for the smallest total that works, to the cent. Everything before retirement stays as planned. After it, retirement spending, incomes such as Social Security, other costs, experiences and tax on 401k withdrawals all count. The mix matters: money in a 401k needs more, because withdrawals are taxed.
+
+It also returns `path`, the balance at the end of each year with exactly that much: it starts at your number and comes down to your target. The chart draws it as the "enough" line, so the gap between it and your projected balance is money you'd never spend.
+
+For example, two retired years at $10,000 with no growth need $20,000, or $25,000 with a $5,000 cushion. At 10% growth, the year's withdrawal comes out over the year, so growth is earned on the start minus half of it: end at 31 = N − $10,000 + (N − $5,000) × 10%, and the same again at 32. Ending at zero or more needs N ≥ $18,223.14. From a 401k at a 20% tax rate, each $10,000 takes $12,500, so you need $25,000.
+
 ## Impact of an experience
 
 `impactOf` runs the plan with and without one experience:
@@ -216,7 +230,8 @@ With more accounts, give each account its own Start, Flows, Growth and End colum
 - `types.ts`: the plan, rows and summary types
 - `projection.ts`: `runProjection`, `realRate`, `leftoverAccount`, `averageReturn`, `afterTaxCents`
 - `dollars.ts`: `inFutureDollars`, `inflationFactor`, `toFutureCents`
-- `spendable.ts`: the spendable search
+- `spendable.ts`: the spendable searches, every year, this year and in retirement
+- `number.ts`: `retirementNeed`, your number
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only
 - `*.test.ts`: tests, with `test/plan.ts` helpers for building plans

@@ -16,6 +16,12 @@ export interface ProjectionOptions {
   extraEveryYearCents?: number
   /** Added to spending in the first year only. Negative adds money instead. */
   extraFirstYearCents?: number
+  /**
+   * Sets the total across your accounts at the start of retirement (now, if
+   * you're retired already), keeping each account's share. Used to find how
+   * much retirement needs.
+   */
+  balanceAtRetirementCents?: number
 }
 
 /** The id of the cash account the engine adds when the plan has nowhere to put leftover money. */
@@ -223,7 +229,8 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
   if (!(plan.inflationRate > -1)) {
     throw new RangeError(`Invalid inflation rate: ${plan.inflationRate}`)
   }
-  const { extraEveryYearCents = 0, extraFirstYearCents = 0 } = options
+  const { extraEveryYearCents = 0, extraFirstYearCents = 0, balanceAtRetirementCents } = options
+  const retirementStart = Math.max(plan.retirementAge, plan.startAge)
 
   const leftover = leftoverAccount(plan)
   const counted = countedAccounts(plan)
@@ -245,6 +252,9 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
   // What retirement spending defaults to: kept up to date while working.
   let lastWorkingLivingCents = 0
   for (let age = plan.startAge; age <= plan.endAge; age++) {
+    if (age === retirementStart && balanceAtRetirementCents !== undefined) {
+      setTotal(balances, balanceAtRetirementCents, leftover.id)
+    }
     const startCents = sum(balances.values())
     const flows = new Map(accounts.map((a) => [a.id, 0]))
     const add = (id: string, cents: number) => flows.set(id, (flows.get(id) ?? 0) + cents)
@@ -344,6 +354,24 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     rows,
     summary: summarize(plan, rows),
   }
+}
+
+/**
+ * Sets the total across accounts to totalCents, keeping each account's
+ * share. With no shares to keep (nothing positive, or anything overdrawn),
+ * it all goes to the leftover account, which also takes the rounding.
+ */
+function setTotal(balances: Map<string, number>, totalCents: number, leftoverId: string) {
+  const values = [...balances.values()]
+  const currentCents = values.reduce((total, v) => total + v, 0)
+  const keepShares = currentCents > 0 && values.every((v) => v >= 0)
+  let assignedCents = 0
+  for (const [id, cents] of balances) {
+    const share = keepShares ? Math.round((cents * totalCents) / currentCents) : 0
+    balances.set(id, share)
+    assignedCents += share
+  }
+  balances.set(leftoverId, (balances.get(leftoverId) ?? 0) + totalCents - assignedCents)
 }
 
 function summarize(plan: Plan, rows: YearRow[]): ProjectionSummary {

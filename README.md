@@ -79,6 +79,7 @@ src/
 - **Taxes:** one flat effective rate, on income after pre-tax contributions and on 401k withdrawals.
 - **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the safety cushion (the floor, in code), and the ending balance.
 - **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the safety cushion and ends at or above the target. Negative means you'd need to cut.
+- **Your number:** the least you need when you retire, in today's dollars, to stay above the cushion and end at the target, and the most you could spend a year once retired.
 - **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
 - **Later:** Monte Carlo in a Web Worker, real tax rules, early-withdrawal penalties, contribution limits and required withdrawals.
 
