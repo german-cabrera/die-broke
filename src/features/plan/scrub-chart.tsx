@@ -11,10 +11,13 @@ import {
   type ReactNode,
 } from 'react'
 
+import { RadioSwitch } from '@/components/radio-switch'
 import type { Plan, Projection, TaxTreatment } from '@/engine'
-import type { ChartPoint } from '@/features/plan/chart-data'
-import { taxGroups } from '@/features/plan/tax-groups'
 import { formatCentsCompact, formatDollars } from '@/lib/money'
+import { useElementSize } from '@/lib/use-element-size'
+import { useTweened } from '@/lib/use-tweened'
+
+import type { ChartPoint } from './chart-data'
 
 import {
   ageTicks,
@@ -27,9 +30,7 @@ import {
   targetFrame,
   totals,
 } from './chart-geometry'
-import { RadioSwitch } from './radio-switch'
-import { useElementSize } from './use-element-size'
-import { useTweened } from './use-tweened'
+import { taxGroups } from './tax-groups'
 import { calendarYear, chartRanges, yearEvents, yearFacts, type RangeKey } from './year-facts'
 
 /** Pixels of sideways trackpad scrolling that move the chart by one year. */

@@ -3,9 +3,9 @@ import type { Ref } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { formatCentsCompact } from '@/lib/money'
+import { useTweened } from '@/lib/use-tweened'
 
 import { formatKpiAmount, kpiChange, type Kpi } from './kpis'
-import { useTweened } from './use-tweened'
 
 interface KpiBannerProps {
   ref?: Ref<HTMLDivElement>

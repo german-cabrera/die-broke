@@ -1,5 +1,6 @@
 import type { TaxTreatment } from '@/engine'
-import type { ChartPoint } from '@/features/plan/chart-data'
+
+import type { ChartPoint } from './chart-data'
 
 /** The ages and amounts the plot shows. Animated, so it can sit between two targets. */
 export interface View {

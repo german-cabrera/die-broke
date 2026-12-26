@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChartPoint } from '@/features/plan/chart-data'
-
+import type { ChartPoint } from './chart-data'
 import {
   ageTicks,
   areaPath,

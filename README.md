@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them, in today's dollars or future dollars. A working copy (Working, at the top right, or `#working`) is where screen changes are tried next to the current ones before replacing them; it's laid out as a dashboard, with the headline numbers on top, a chart you can move along year by year, and the plan in a panel that shows how far each edit moves the numbers. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard: headline numbers pinned on top, a net-worth chart split into pre-tax, Roth and taxable money that you can move along year by year, and the year-by-year table behind it, in today's dollars or future dollars. The plan itself opens in a panel, and each edit shows how far it moved the numbers. A working copy (Working, at the top right, or `#working`) is where screen changes are tried next to the current ones before replacing them. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -33,7 +33,7 @@ Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book
 - **TypeScript** throughout
 - **React + Vite**: a single-page app, installable as a PWA (`vite-plugin-pwa`)
 - **Tailwind CSS + shadcn/ui** for styling and components
-- **Recharts** for the net-worth chart; custom SVG for the life timeline
+- **Custom SVG** for the net-worth chart and the life timeline
 - **React Hook Form + Zod** for forms and validation
 - **Dexie** (IndexedDB) for storage in the browser
 - **Zustand** for the what-if sandbox
@@ -54,7 +54,7 @@ src/
   features/    screens, one folder per area (plan, experiences); working/ holds changes
                being tried before they replace the current screens
   components/  shared UI; components/ui holds the shadcn/ui components
-  lib/         small helpers: money, percents, form field parsing
+  lib/         small helpers: money, percents, form field parsing, a few hooks
 ```
 
 ### Rules

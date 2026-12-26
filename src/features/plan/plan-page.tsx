@@ -1,174 +1,249 @@
-import { useMemo } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
-import { RecordList } from '@/components/record-list'
+import { RadioSwitch } from '@/components/radio-switch'
+import { Button } from '@/components/ui/button'
+import { useExperiences, usePlan } from '@/data'
 import {
-  deleteAccount,
-  deleteContribution,
-  deleteIncome,
-  deleteSpending,
-  useAccounts,
-  useContributions,
-  useExperiences,
-  useIncomes,
-  usePlan,
-  useProfile,
-  useSpending,
-  type Contribution,
-} from '@/data'
-import { runProjection, type Plan, type Projection } from '@/engine'
-import { formatCents } from '@/lib/money'
+  inFutureDollars,
+  runProjection,
+  spendableEveryYear,
+  type Plan,
+  type Projection,
+} from '@/engine'
+import { formatCents, formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
-import { AccountForm } from './account-form'
-import { ContributionForm } from './contribution-form'
-import { IncomeForm } from './income-form'
-import { accountTypeLabels, spendingKindLabels } from './labels'
-import { PaycheckBreakdown } from './paycheck-breakdown'
-import { ProfileForm } from './profile-form'
-import { ProjectionCard } from './projection-card'
-import { stopsAtRetirement } from './retirement'
-import { RetirementCard } from './retirement-card'
-import { SpendingForm } from './spending-form'
+import { chartPoints } from './chart-data'
+import { shownAt, type Dollars } from './dollars'
+import { EditPanel } from './edit-panel'
+import { KpiBanner } from './kpi-banner'
+import { describeChanges, planKpis } from './kpis'
+import { PlanForms } from './plan-forms'
+import { ScrubChart, type Ghost } from './scrub-chart'
+import { TaxBreakdown } from './tax-breakdown'
+import { YearTable } from './year-table'
 
-const ages = (from: number, through: number | null) =>
-  through === null ? `from ${from} until you retire` : `ages ${from}–${through}`
+const dollarsOptions: { value: Dollars; label: string }[] = [
+  { value: 'today', label: "Today's dollars" },
+  { value: 'future', label: 'Future dollars' },
+]
 
-/** The projection, and everything it needs, entered and edited in one place. */
+/** A plan's projection, in the dollars shown, and its headline numbers. */
+function usePlanView(plan: Plan | null | undefined, dollars: Dollars) {
+  const projection = useMemo(() => (plan ? runProjection(plan) : null), [plan])
+  // The spendable search runs the projection a few dozen times: only when the plan changes.
+  const spendable = useMemo(() => (plan ? spendableEveryYear(plan) : null), [plan])
+  return useMemo(() => {
+    if (!plan || !projection) return null
+    const shown = dollars === 'future' ? inFutureDollars(projection, plan) : projection
+    const todayCents = projection.rows[0].startCents
+    const kpis = planKpis({
+      plan,
+      projection: shown,
+      todayCents,
+      spendableCents: spendable,
+      shownAt: shownAt(dollars, plan),
+    })
+    return { plan, projection, shown, todayCents, kpis }
+  }, [plan, projection, spendable, dollars])
+}
+
+/**
+ * The plan page, laid out as a dashboard: headline
+ * numbers pinned on top, the chart as the centerpiece, and the plan itself
+ * in a panel that opens over it. While editing, the numbers show how far
+ * each change moved them, and the chart keeps the line from before.
+ */
 export function PlanPage() {
-  const experiences = useExperiences()
   const plan = usePlan()
-  const projection = useMemo(() => (plan ? runProjection(plan) : plan), [plan])
+  const experiences = useExperiences()
+  const [dollars, setDollars] = useState<Dollars>('today')
+  const [editing, setEditing] = useState(false)
+  // The plan as it was when the editor last opened, to compare against.
+  const [baseline, setBaseline] = useState<Plan | null>(null)
+  const [panelTop, setPanelTop] = useState(0)
+  const bannerRef = useRef<HTMLDivElement>(null)
+  // Read once, like the plan's ages, so the years don't change mid-session.
+  const [thisYear] = useState(() => new Date().getFullYear())
+
+  const now = usePlanView(plan, dollars)
+  const before = usePlanView(baseline, dollars)
+
+  const points = useMemo(
+    () =>
+      now
+        ? chartPoints(now.shown.rows, experiences ?? [], {
+            floorCents: now.plan.floorCents,
+            shownAt: shownAt(dollars, now.plan),
+          })
+        : [],
+    [now, experiences, dollars],
+  )
+  const today = useMemo(
+    () =>
+      now ? { balanceCents: now.todayCents, byTax: now.projection.startByTaxCents } : undefined,
+    [now],
+  )
+  const ghost = useMemo((): Ghost | undefined => {
+    if (!now || !before) return undefined
+    const [was, is] = [before.shown.rows, now.shown.rows]
+    const same =
+      was.length === is.length &&
+      was.every((row, i) => row.age === is[i].age && row.endCents === is[i].endCents)
+    return same
+      ? undefined
+      : { ages: was.map((row) => row.age), totals: was.map((row) => row.endCents) }
+  }, [now, before])
+
+  // The panel opens just below the banner; keep it there if the banner resizes.
+  useEffect(() => {
+    const banner = bannerRef.current
+    if (!editing || !banner) return
+    const update = () => setPanelTop(Math.round(banner.getBoundingClientRect().bottom))
+    const observer = new ResizeObserver(update)
+    observer.observe(banner)
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', update)
+    }
+  }, [editing])
+
+  const openEditor = () => {
+    const banner = bannerRef.current
+    if (banner) {
+      // Bring the banner to the top of the screen, where it stays while editing.
+      const { top } = banner.getBoundingClientRect()
+      if (top > 0) window.scrollBy({ top, behavior: 'instant' })
+      setPanelTop(Math.round(banner.getBoundingClientRect().bottom))
+    }
+    setBaseline(plan ?? null)
+    setEditing(true)
+  }
+
+  if (plan === undefined) return null
+  const cushionLabel =
+    !now || now.plan.floorCents === 0
+      ? undefined
+      : dollars === 'future'
+        ? 'Safety cushion, rising with inflation'
+        : `Safety cushion ${formatCentsCompact(now.plan.floorCents)}`
+
   return (
-    <div className="grid gap-6">
-      <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
-      <PlanForms plan={plan} projection={projection} />
+    // minmax(0, 1fr) columns, so a wide table scrolls inside its box instead of widening the page.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <KpiBanner
+        ref={bannerRef}
+        kpis={now?.kpis ?? null}
+        before={before?.kpis ?? null}
+        editing={editing}
+        onEdit={openEditor}
+        onDone={() => setEditing(false)}
+        onHideChanges={() => setBaseline(null)}
+      />
+
+      {now && today ? (
+        <>
+          <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
+            <ScrubChart
+              plan={now.plan}
+              projection={now.shown}
+              points={points}
+              today={today}
+              cushionLabel={cushionLabel}
+              thisYear={thisYear}
+              height="clamp(320px, 58vh, 680px)"
+              ghost={ghost}
+              actions={
+                <div className="grid justify-items-start gap-1 sm:justify-items-end">
+                  <RadioSwitch
+                    legend="Show amounts in"
+                    options={dollarsOptions}
+                    value={dollars}
+                    onChange={setDollars}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {dollars === 'future'
+                      ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
+                      : 'Inflation already taken out'}
+                  </p>
+                </div>
+              }
+            />
+          </section>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section className="min-w-0 rounded-xl border bg-card p-5">
+              <YearTable rows={now.shown.rows} dollars={dollars} />
+            </section>
+            <section className="grid content-start gap-6 rounded-xl border bg-card p-5">
+              <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
+              <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
+            </section>
+          </div>
+        </>
+      ) : (
+        <section className="grid justify-items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
+          <h2 className="font-heading text-xl font-semibold">Start your plan</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Add your birth date, accounts and income, and your projection appears here.
+          </p>
+          <Button size="lg" onClick={openEditor}>
+            Start your plan
+          </Button>
+        </section>
+      )}
+
+      <EditPanel
+        open={editing}
+        onOpenChange={setEditing}
+        top={panelTop}
+        changes={now && before ? describeChanges(now.kpis, before.kpis) : ''}
+      >
+        <PlanForms plan={plan} projection={now?.projection ?? null} />
+      </EditPanel>
     </div>
   )
 }
 
-interface PlanFormsProps {
-  /** undefined while loading, null until there's a usable profile. */
-  plan: Plan | null | undefined
-  /** runProjection(plan), for the paycheck and retirement numbers. */
-  projection: Projection | null | undefined
-}
-
-/** The cards where you enter your plan: about you, accounts, income, savings, retirement and other costs. */
-export function PlanForms({ plan, projection }: PlanFormsProps) {
-  const profile = useProfile()
-  const accounts = useAccounts()
-  const incomes = useIncomes()
-  const spending = useSpending()
-  const contributions = useContributions()
-  const planAges = plan
-    ? { current: plan.startAge, retirement: plan.retirementAge, end: plan.endAge }
-    : null
-
-  const nameOf = (items: { id: string; name: string }[] | undefined, id: string) =>
-    items?.find((item) => item.id === id)?.name ?? 'Deleted'
-  const savingsAccounts = accounts?.filter((account) => account.type !== 'home') ?? []
-  const describeSavings = (contribution: Contribution) =>
-    contribution.kind === 'fixed'
-      ? `${formatCents(Math.round(contribution.yearlyCents / 12))} a month, ${ages(contribution.startAge, contribution.endAge)}`
-      : `${fractionToInput(contribution.percent)}% of ${nameOf(incomes, contribution.incomeId)}` +
-        (contribution.employerPercent > 0
-          ? `, employer adds ${fractionToInput(contribution.employerPercent)}%`
-          : '')
-
-  // What you live on, worked out from income and savings: now, and in the
-  // last working year (what retirement spending defaults to).
-  const working = plan && projection && plan.startAge < plan.retirementAge
-  const livingNowCents = working ? projection.rows[0].livingCents : null
-  const lastWorkingRow = working
-    ? projection.rows.find((row) => row.age === plan.retirementAge - 1)
-    : undefined
-
+/** The inputs that move the projection most, so they can be checked at a glance. */
+function Assumptions({
+  plan,
+  projection,
+  onEdit,
+}: {
+  plan: Plan
+  projection: Projection
+  onEdit: () => void
+}) {
+  const items: [string, string][] = [
+    ['Return', `${fractionToInput(projection.expectedReturn)}% a year before inflation`],
+    ['Inflation', `${fractionToInput(plan.inflationRate)}% a year`],
+    ['Tax rate', `${fractionToInput(plan.taxRate)}%`],
+    ['Retire at', String(plan.retirementAge)],
+    [
+      'Retirement spending',
+      plan.retirementSpendingCents === null
+        ? 'What you lived on before'
+        : `${formatCents(Math.round(plan.retirementSpendingCents / 12))} a month`,
+    ],
+    ['Safety cushion', plan.floorCents > 0 ? formatCentsCompact(plan.floorCents) : 'None'],
+  ]
   return (
-    <div className="grid gap-6">
-      {profile !== undefined && <ProfileForm profile={profile} />}
-      <RecordList
-        title="Accounts"
-        description="What you have today, and the return you expect from each."
-        items={accounts}
-        emptyText="No accounts yet."
-        addLabel="Add an account"
-        describe={(account) => ({
-          primary: account.name,
-          secondary: `${accountTypeLabels[account.type]} · ${formatCents(account.balanceCents)} · ${fractionToInput(account.expectedReturn)}% a year`,
-        })}
-        renderForm={(account, close) => <AccountForm account={account} onDone={close} />}
-        onDelete={deleteAccount}
-      />
-      <RecordList
-        title="Income"
-        description="Money coming in: salary, pension, Social Security."
-        items={incomes}
-        emptyText="No income yet."
-        addLabel="Add income"
-        describe={(income) => ({
-          primary: income.name,
-          secondary: `${formatCents(income.yearlyCents)} a year, ${ages(income.startAge, income.endAge)}, ${
-            income.raiseRate === null
-              ? 'rises with inflation'
-              : `${fractionToInput(income.raiseRate)}% raises`
-          }`,
-        })}
-        renderForm={(income, close) => (
-          <IncomeForm income={income} ages={planAges} onDone={close} />
-        )}
-        onDelete={deleteIncome}
-        footer={
-          plan && working && projection.rows[0].incomeCents > 0 ? (
-            <PaycheckBreakdown row={projection.rows[0]} taxRate={plan.taxRate} />
-          ) : null
-        }
-      />
-      <RecordList
-        title="Savings"
-        description="What you put into each account every year. 401(k) savings come out of your pay before tax."
-        items={contributions}
-        emptyText="No savings yet. Add your 401(k), or regular transfers to a Roth or brokerage account."
-        addLabel="Add savings"
-        describe={(contribution) => ({
-          primary: nameOf(accounts, contribution.accountId),
-          secondary: describeSavings(contribution),
-        })}
-        renderForm={(contribution, close) => (
-          <ContributionForm
-            contribution={contribution}
-            accounts={savingsAccounts}
-            incomes={incomes ?? []}
-            ages={planAges}
-            onDone={close}
-          />
-        )}
-        onDelete={deleteContribution}
-      />
-      {profile !== undefined && (
-        <RetirementCard
-          profile={profile}
-          ages={planAges}
-          livingNowCents={livingNowCents}
-          lastWorkingLivingCents={lastWorkingRow?.livingCents ?? null}
-          atRetirementCents={lastWorkingRow?.endCents ?? null}
-          stops={stopsAtRetirement(incomes ?? [], contributions ?? [], accounts ?? [])}
-        />
-      )}
-      <RecordList
-        title="Other costs"
-        description="Costs outside what you live on, like college, a car or a wedding. They're paid on top, from your accounts."
-        items={spending}
-        emptyText="None yet. What you live on is worked out from your income and savings, so you don't list everyday spending here."
-        addLabel="Add a cost"
-        describe={(item) => ({
-          primary: item.name,
-          secondary: `${spendingKindLabels[item.kind]} · ${formatCents(item.yearlyCents)} a year, ${ages(item.startAge, item.endAge)}`,
-        })}
-        renderForm={(item, close) => (
-          <SpendingForm spending={item} ages={planAges} onDone={close} />
-        )}
-        onDelete={deleteSpending}
-      />
-    </div>
+    <section aria-label="Assumptions" className="grid gap-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 className="text-sm font-medium">Assumptions</h3>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={onEdit}>
+          Edit
+        </Button>
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+        {items.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right tabular-nums">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
   )
 }
