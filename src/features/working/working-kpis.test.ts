@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { retirementNeed, runProjection, spendableInRetirement, type Plan } from '@/engine'
+import {
+  inFutureDollars,
+  retirementNeed,
+  runProjection,
+  spendableInRetirement,
+  type Plan,
+} from '@/engine'
 
 import { retirementKpis } from './working-kpis'
 
@@ -27,9 +33,11 @@ function kpisFor(overrides: Partial<Plan> = {}) {
   return retirementKpis({
     plan,
     projection,
+    shown: inFutureDollars(projection, plan),
     todayCents: projection.rows[0].startCents,
     need: retirementNeed(plan),
     couldSpendCents: spendableInRetirement(plan),
+    thisYear: 2026,
   })
 }
 
@@ -48,7 +56,10 @@ describe('retirementKpis', () => {
       'ending',
     ])
     // Two retired years at $30,000 need $60,000; you'll have $100,000.
-    expect(byKey(kpis, 'need')).toMatchObject({ amount: 60_000_00, detail: 'To retire at 42' })
+    expect(byKey(kpis, 'need')).toMatchObject({
+      amount: 60_000_00,
+      detail: 'In 2028, when you retire',
+    })
     expect(byKey(kpis, 'onPace')).toMatchObject({
       amount: 100_000_00,
       warning: false,
@@ -61,8 +72,27 @@ describe('retirementKpis', () => {
     expect(byKey(kpisFor(), 'couldSpend')).toMatchObject({
       amount: 4_166_66,
       per: 'month',
-      detail: 'Planned $2,500/mo',
+      detail: "Today's $ · plan $2,500",
     })
+  })
+
+  it("shows balances in the dollars of their year, and spending in today's", () => {
+    // At 10% inflation, cash earning 10% and a salary that keeps up stay
+    // flat in today's dollars. Two years on, $1 then buys what $1 / 1.21 does now.
+    const kpis = kpisFor({
+      inflationRate: 0.1,
+      accounts: [{ id: 'cash', type: 'cash', balanceCents: 100_000_00, expectedReturn: 0.1 }],
+    })
+
+    expect(byKey(kpis, 'today')?.amount).toBe(100_000_00)
+    expect(byKey(kpis, 'need')?.amount).toBe(72_600_00)
+    expect(byKey(kpis, 'onPace')).toMatchObject({
+      amount: 121_000_00,
+      detail: '$48.4K more than you need',
+    })
+    expect(byKey(kpis, 'couldSpend')?.amount).toBe(4_166_66)
+    // $40,000 left over at 43, at the start of age 44: 4 years of 10%.
+    expect(byKey(kpis, 'ending')?.amount).toBe(58_564_00)
   })
 
   it('warns when you are short', () => {

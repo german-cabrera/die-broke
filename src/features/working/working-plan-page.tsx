@@ -8,6 +8,7 @@ import {
   retirementNeed,
   runProjection,
   spendableInRetirement,
+  toFutureCents,
   type Plan,
 } from '@/engine'
 import { chartPoints } from '@/features/plan/chart-data'
@@ -32,40 +33,45 @@ const dollarsOptions: { value: Dollars; label: string }[] = [
 ]
 
 /**
- * A plan's projection, your number and its headline numbers, all in today's
- * dollars. The searches run the projection about a hundred times, so only
- * when the plan changes.
+ * A plan's projection, in today's dollars and in each year's own, your
+ * number and the headline numbers. The searches run the projection about a
+ * hundred times, so only when the plan changes.
  */
-function usePlanView(plan: Plan | null | undefined) {
+function usePlanView(plan: Plan | null | undefined, thisYear: number) {
   return useMemo(() => {
     if (!plan) return null
     const projection = runProjection(plan)
+    const shown = inFutureDollars(projection, plan)
     const need = retirementNeed(plan)
     const todayCents = projection.rows[0].startCents
     const kpis = retirementKpis({
       plan,
       projection,
+      shown,
       todayCents,
       need,
       couldSpendCents: spendableInRetirement(plan),
+      thisYear,
     })
-    return { plan, projection, need, todayCents, kpis }
-  }, [plan])
+    return { plan, projection, shown, need, todayCents, kpis }
+  }, [plan, thisYear])
 }
 
 /**
  * The working copy of the plan page, built around one question: do I have
- * enough? Everything is in today's dollars, the only way to compare a number
- * decades away with your money now: the banner sets your number against
- * what you're on pace for, the chart draws the balance that's just enough,
- * and a card shows how each year adds up. Future dollars stay available in
- * the year table, to compare with statements.
+ * enough? The banner sets your number against what you're on pace for, the
+ * chart draws the balance that's just enough, and a card shows how each
+ * year adds up.
+ *
+ * Balances are in each year's own dollars, the amounts your statements will
+ * show, so your number is one you can check against them. Spending is in
+ * today's dollars, the only way to picture what it buys: it's entered that
+ * way, with what it will take then shown as you type.
  */
 export function WorkingPlanPage() {
   const plan = usePlan()
   const experiences = useExperiences()
-  // Only for the year table: everything else stays in today's dollars.
-  const [tableDollars, setTableDollars] = useState<Dollars>('today')
+  const [tableDollars, setTableDollars] = useState<Dollars>('future')
   const [editing, setEditing] = useState(false)
   // The plan as it was when the editor last opened, to compare against.
   const [baseline, setBaseline] = useState<Plan | null>(null)
@@ -74,15 +80,15 @@ export function WorkingPlanPage() {
   // Read once, like the plan's ages, so the years don't change mid-session.
   const [thisYear] = useState(() => new Date().getFullYear())
 
-  const now = usePlanView(plan)
-  const before = usePlanView(baseline)
+  const now = usePlanView(plan, thisYear)
+  const before = usePlanView(baseline, thisYear)
 
   const points = useMemo(
     () =>
       now
-        ? chartPoints(now.projection.rows, experiences ?? [], {
+        ? chartPoints(now.shown.rows, experiences ?? [], {
             floorCents: now.plan.floorCents,
-            shownAt: shownAt('today', now.plan),
+            shownAt: shownAt('future', now.plan),
           })
         : [],
     [now, experiences],
@@ -91,16 +97,18 @@ export function WorkingPlanPage() {
     if (!now || now.need.cents === null || now.plan.retirementAge > now.plan.endAge)
       return undefined
     const retiredAlready = now.need.age === now.plan.startAge
+    const { plan } = now
     return {
-      path: now.need.path,
+      // A balance at the end of a year belongs to the next age.
+      path: now.need.path.map((p) => ({
+        age: p.age,
+        cents: toFutureCents(p.cents, p.age + 1, plan),
+      })),
       label: retiredAlready ? 'Just enough' : `Just enough to retire at ${now.need.age}`,
     }
   }, [now])
   const tableRows = useMemo(
-    () =>
-      now && tableDollars === 'future'
-        ? inFutureDollars(now.projection, now.plan).rows
-        : now?.projection.rows,
+    () => (tableDollars === 'future' ? now?.shown.rows : now?.projection.rows),
     [now, tableDollars],
   )
   const today = useMemo(
@@ -110,7 +118,7 @@ export function WorkingPlanPage() {
   )
   const ghost = useMemo((): Ghost | undefined => {
     if (!now || !before) return undefined
-    const [was, is] = [before.projection.rows, now.projection.rows]
+    const [was, is] = [before.shown.rows, now.shown.rows]
     const same =
       was.length === is.length &&
       was.every((row, i) => row.age === is[i].age && row.endCents === is[i].endCents)
@@ -149,7 +157,7 @@ export function WorkingPlanPage() {
   const cushionLabel =
     !now || now.plan.floorCents === 0
       ? undefined
-      : `Safety cushion ${formatCentsCompact(now.plan.floorCents)}`
+      : `Safety cushion ${formatCentsCompact(now.plan.floorCents)} today, rising with inflation`
 
   return (
     // minmax(0, 1fr) columns, so a wide table scrolls inside its box instead of widening the page.
@@ -169,7 +177,7 @@ export function WorkingPlanPage() {
           <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
             <ScrubChart
               plan={now.plan}
-              projection={now.projection}
+              projection={now.shown}
               points={points}
               today={today}
               cushionLabel={cushionLabel}
@@ -179,8 +187,9 @@ export function WorkingPlanPage() {
               enough={enough}
               actions={
                 <p className="text-xs text-muted-foreground sm:text-right">
-                  In today's dollars:
-                  <br className="hidden sm:inline" /> inflation already taken out
+                  In each year's own dollars, as statements will show them,
+                  <br className="hidden sm:inline" /> at {fractionToInput(now.plan.inflationRate)}%
+                  inflation
                 </p>
               }
             />
@@ -231,7 +240,7 @@ export function WorkingPlanPage() {
         top={panelTop}
         changes={now && before ? describeChanges(now.kpis, before.kpis) : ''}
       >
-        <PlanForms plan={plan} projection={now?.projection ?? null} />
+        <PlanForms plan={plan} projection={now?.projection ?? null} futureDollars={{ thisYear }} />
       </EditPanel>
     </div>
   )

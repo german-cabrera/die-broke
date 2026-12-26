@@ -12,7 +12,7 @@ import {
 } from 'react'
 
 import { RadioSwitch } from '@/components/radio-switch'
-import { toFutureCents, type Plan, type Projection, type TaxTreatment } from '@/engine'
+import { inflationFactor, type Plan, type Projection, type TaxTreatment } from '@/engine'
 import { formatCentsCompact, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 import { useElementSize } from '@/lib/use-element-size'
@@ -275,15 +275,13 @@ export function ScrubChart({
             )}
           </p>
           {age !== null && (
-            // The same balance as it will be written then: a year-end balance belongs to the next age.
+            // What that balance buys, in today's dollars: a year-end balance belongs to the next age.
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground tabular-nums">
-                {formatDollars(toFutureCents(valueCents, age + 1, plan))}
+                {formatDollars(Math.round(valueCents / inflationFactor(age + 1, plan)))}
               </span>{' '}
-              in {year} dollars, what a statement would show
-              {enoughCents !== undefined &&
-                ` · ${formatCentsCompact(toFutureCents(enoughCents, age + 1, plan))} would be enough`}{' '}
-              · at {fractionToInput(plan.inflationRate)}% inflation
+              in today's dollars, what it would buy now, at {fractionToInput(plan.inflationRate)}%
+              inflation
             </p>
           )}
         </div>

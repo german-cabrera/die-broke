@@ -1,4 +1,4 @@
-import type { Plan, Projection, RetirementNeed } from '@/engine'
+import { toFutureCents, type Plan, type Projection, type RetirementNeed } from '@/engine'
 import { planKpis, type Kpi } from '@/features/plan/kpis'
 import { formatCentsCompact } from '@/lib/money'
 
@@ -6,40 +6,48 @@ interface RetirementKpiInputs {
   plan: Plan
   /** In today's dollars. */
   projection: Projection
+  /** The same projection in each year's own dollars. */
+  shown: Projection
   /** Today's total, before the first year. */
   todayCents: number
-  /** From retirementNeed. */
+  /** From retirementNeed, in today's dollars. */
   need: RetirementNeed
-  /** From spendableInRetirement: a year. */
+  /** From spendableInRetirement: a year, in today's dollars. */
   couldSpendCents: number | null
+  thisYear: number
 }
 
 /**
  * The banner's numbers, around the question "do I have enough?": where you
  * are, what retiring needs and what you're on pace for, what you could
- * spend once retired, and how it ends. All in today's dollars, the only
- * way to compare a number decades away with your money now.
+ * spend once retired, and how it ends.
+ *
+ * Balances are in the dollars of their year, as your statements will show
+ * them, so your number is the one to look for on them. Spending stays in
+ * today's dollars, the only way to picture what it buys.
  */
 export function retirementKpis({
   plan,
   projection,
+  shown,
   todayCents,
   need,
   couldSpendCents,
+  thisYear,
 }: RetirementKpiInputs): Kpi[] {
   const shared = planKpis({
     plan,
-    projection,
+    projection: shown,
     todayCents,
     spendableCents: null,
-    shownAt: (cents) => cents,
+    shownAt: (cents, age) => toFutureCents(cents, age, plan),
   })
   const pick = (key: string) => shared.filter((k) => k.key === key)
   // A plan that ends before retirement has nothing to retire on.
   const retires = plan.retirementAge <= plan.endAge
   return [
     ...pick('today'),
-    ...(retires ? retirementNumbers(plan, projection, need, couldSpendCents) : []),
+    ...(retires ? retirementNumbers(plan, projection, need, couldSpendCents, thisYear) : []),
     ...pick('runsOut'),
     ...pick('ending'),
   ]
@@ -50,9 +58,14 @@ function retirementNumbers(
   projection: Projection,
   need: RetirementNeed,
   couldSpendCents: number | null,
+  thisYear: number,
 ): Kpi[] {
   const retiredAlready = need.age === plan.startAge
-  const spareCents = need.cents === null ? null : need.onPaceCents - need.cents
+  // At the start of retirement, in that year's dollars.
+  const then = (cents: number) => toFutureCents(cents, need.age, plan)
+  const needCents = need.cents === null ? null : then(need.cents)
+  const onPaceCents = then(need.onPaceCents)
+  const spareCents = needCents === null ? null : onPaceCents - needCents
   const plannedCents =
     plan.retirementSpendingCents ??
     projection.rows.find((row) => row.age === plan.retirementAge)?.livingCents ??
@@ -63,21 +76,21 @@ function retirementNumbers(
     {
       key: 'need',
       label: 'Your number',
-      amount: need.cents,
+      amount: needCents,
       text: '–',
-      warning: need.cents === null,
+      warning: needCents === null,
       per: null,
       detail:
-        need.cents === null
+        needCents === null
           ? 'No amount reaches your target'
           : retiredAlready
             ? 'What you need now'
-            : `To retire at ${need.age}`,
+            : `In ${thisYear + need.age - plan.startAge}, when you retire`,
     },
     {
       key: 'onPace',
       label: retiredAlready ? 'You have' : 'On pace for',
-      amount: need.onPaceCents,
+      amount: onPaceCents,
       text: '',
       warning: spareCents !== null && spareCents < 0,
       per: null,
@@ -98,7 +111,7 @@ function retirementNumbers(
       detail:
         couldSpendCents === null
           ? 'Short even spending nothing'
-          : `Planned ${formatCentsCompact(Math.round(plannedCents / 12))}/mo`,
+          : `Today's $ · plan ${formatCentsCompact(Math.round(plannedCents / 12))}`,
     },
   ]
 }
