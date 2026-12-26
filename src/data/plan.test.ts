@@ -104,6 +104,7 @@ describe('buildPlan', () => {
       floorCents: 1_000_000,
       targetEndingCents: 0,
       taxRate: 0.22,
+      inflationRate: 0,
       accounts: [{ id: 'a1', type: '401k', balanceCents: 20_000_000, expectedReturn: 0.05 }],
       contributions: [
         {
@@ -124,8 +125,8 @@ describe('buildPlan', () => {
         },
       ],
       incomes: [
-        { id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: null },
-        { id: 'i2', yearlyCents: 2_000_000, startAge: 65, endAge: 95 },
+        { id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: null, raiseRate: null },
+        { id: 'i2', yearlyCents: 2_000_000, startAge: 65, endAge: 95, raiseRate: null },
       ],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
       experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],

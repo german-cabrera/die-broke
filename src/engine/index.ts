@@ -5,6 +5,7 @@ export {
   afterTaxCents,
   averageReturn,
   leftoverAccount,
+  realRate,
   runProjection,
   UNASSIGNED_CASH_ID,
   type ProjectionOptions,

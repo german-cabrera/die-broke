@@ -15,6 +15,7 @@ export function makePlan(overrides: Partial<Plan> = {}): Plan {
     floorCents: 0,
     targetEndingCents: 0,
     taxRate: 0,
+    inflationRate: 0,
     accounts: [],
     contributions: [],
     incomes: [],
@@ -32,14 +33,18 @@ export function amount(yearlyCents: number, startAge: number, endAge = startAge)
   return { id: `amount-${nextId}`, yearlyCents, startAge, endAge }
 }
 
-/** An income from startAge, until retirement unless endAge is given. */
+/**
+ * An income from startAge, until retirement unless endAge is given. It keeps
+ * up with inflation unless raiseRate is given.
+ */
 export function income(
   yearlyCents: number,
   startAge: number,
   endAge: number | null = null,
+  raiseRate: number | null = null,
 ): Income {
   nextId += 1
-  return { id: `income-${nextId}`, yearlyCents, startAge, endAge }
+  return { id: `income-${nextId}`, yearlyCents, startAge, endAge, raiseRate }
 }
 
 /** An account of any type holding balanceCents and earning expectedReturn. */
