@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { YearRow } from '@/engine'
 import { formatDollars } from '@/lib/money'
 
@@ -33,7 +35,16 @@ const columns: { label: string; value: (row: YearRow) => number }[] = [
  * add up; Saved and Withdrawn only move money between your pay and your
  * accounts, and the last three columns split End by how it's taxed.
  */
-export function YearTable({ rows, dollars }: { rows: YearRow[]; dollars: Dollars }) {
+export function YearTable({
+  rows,
+  dollars,
+  actions,
+}: {
+  rows: YearRow[]
+  dollars: Dollars
+  /** Controls shown above the table once it's open. */
+  actions?: ReactNode
+}) {
   return (
     <details className="min-w-0 text-sm">
       <summary className="cursor-pointer text-muted-foreground">Year by year</summary>
@@ -43,6 +54,7 @@ export function YearTable({ rows, dollars }: { rows: YearRow[]; dollars: Dollars
         {dollars === 'future' &&
           ' In future dollars, Growth includes inflation, as a statement would show it.'}
       </p>
+      {actions && <div className="mt-3">{actions}</div>}
       <div className="mt-2 max-h-96 overflow-auto rounded-md border">
         <table className="w-full text-right whitespace-nowrap tabular-nums">
           <thead className="sticky top-0 bg-card text-xs text-muted-foreground">

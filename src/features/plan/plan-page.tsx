@@ -206,7 +206,7 @@ export function PlanPage() {
 }
 
 /** The inputs that move the projection most, so they can be checked at a glance. */
-function Assumptions({
+export function Assumptions({
   plan,
   projection,
   onEdit,
