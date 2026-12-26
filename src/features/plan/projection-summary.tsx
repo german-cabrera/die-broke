@@ -5,16 +5,27 @@ import type { Plan, Projection } from '@/engine'
 import { formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
+import { shownAt, type Dollars } from './dollars'
+
 interface ProjectionSummaryProps {
   plan: Plan
+  /** In the dollars being shown. */
   projection: Projection
-  /** From spendableEveryYear and spendableThisYear. */
+  /** From spendableEveryYear and spendableThisYear, always in today's dollars. */
   spendable: { everyYear: number | null; thisYear: number | null }
+  dollars: Dollars
 }
 
 /** The headline numbers above the chart. */
-export function ProjectionSummary({ plan, projection, spendable }: ProjectionSummaryProps) {
+export function ProjectionSummary({
+  plan,
+  projection,
+  spendable,
+  dollars,
+}: ProjectionSummaryProps) {
   const { peak, depletionAge, floorBreachAge, endingCents } = projection.summary
+  // The target is for the end of the plan, a year after endAge starts.
+  const targetCents = shownAt(dollars, plan)(plan.targetEndingCents, plan.endAge + 1)
   const assumedReturn = `Assumes ${fractionToInput(projection.expectedReturn)}% a year before inflation`
 
   return (
@@ -39,9 +50,9 @@ export function ProjectionSummary({ plan, projection, spendable }: ProjectionSum
         label={`Left at ${plan.endAge}`}
         value={formatCentsCompact(endingCents)}
         detail={
-          endingCents >= plan.targetEndingCents
-            ? `Target ${formatCentsCompact(plan.targetEndingCents)}`
-            : `Short of your ${formatCentsCompact(plan.targetEndingCents)} target`
+          endingCents >= targetCents
+            ? `Target ${formatCentsCompact(targetCents)}`
+            : `Short of your ${formatCentsCompact(targetCents)} target`
         }
       />
       <Tile
@@ -52,6 +63,12 @@ export function ProjectionSummary({ plan, projection, spendable }: ProjectionSum
             {spendableDetail(spendable)}
             <br />
             {assumedReturn}
+            {dollars === 'future' && (
+              <>
+                <br />
+                In today's dollars
+              </>
+            )}
           </>
         }
       />

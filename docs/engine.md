@@ -108,6 +108,17 @@ It's not just the rate minus inflation: a dollar earning 10% is worth $1.10 a ye
 
 Tests in `projection.test.ts` run these examples too.
 
+### Future dollars
+
+The app can also show a projection in future dollars: what each year's amounts will actually say. `inFutureDollars(projection, plan)` restates the rows for that, and the engine itself still works in today's dollars.
+
+- **Each year's Start and flows** grow by `(1 + inflation) ^ years from now`. **Its End**, a year later, grows by one more year: the end of age 36 is the start of age 37. So each Start still equals the year before's End.
+- **Growth** is whatever makes the row add up, so it's the growth a statement would show, inflation included. $100,000 at 3% with 3% inflation is flat in today's dollars, but reads $103,000, $106,090 and $109,272.70 at the ends of the next three years. Cash at 0% reads the same amount every year.
+- **The peak and ending balance** are found again in future dollars, where the peak usually comes later. When the money runs out, or falls below the safety cushion, doesn't change.
+- **The safety cushion and target** are measured at the end of a year, like the balance. Experience costs are converted for the year they're paid. Spendable stays in today's dollars.
+
+Tests in `dollars.test.ts` run these examples.
+
 ## Accounts
 
 - **Account types and how they're taxed:** cash and brokerage money is already taxed; 401k (or traditional IRA) money is pre-tax, taxed when it comes out; Roth money is never taxed again. Each row reports end balances grouped this way (`endByTaxCents`), so you can see how much of your portfolio is pre-tax.
@@ -204,6 +215,7 @@ With more accounts, give each account its own Start, Flows, Growth and End colum
 
 - `types.ts`: the plan, rows and summary types
 - `projection.ts`: `runProjection`, `realRate`, `leftoverAccount`, `averageReturn`, `afterTaxCents`
+- `dollars.ts`: `inFutureDollars`, `inflationFactor`, `toFutureCents`
 - `spendable.ts`: the spendable search
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only

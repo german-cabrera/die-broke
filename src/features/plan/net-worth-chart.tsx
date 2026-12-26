@@ -2,8 +2,8 @@ import {
   Area,
   CartesianGrid,
   ComposedChart,
+  Line,
   ReferenceDot,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,12 +18,13 @@ import { taxGroups, type TaxGroup } from './tax-groups'
 
 interface NetWorthChartProps {
   points: ChartPoint[]
-  floorCents: number
+  /** The legend entry for the safety cushion; leave out when there's none. */
+  cushionLabel?: string
   peak: { age: number; balanceCents: number }
 }
 
 // Marks follow the data-viz guidelines: stacked bands with a 2px line over a
-// light wash, a solid hairline grid, a dashed reference line for the floor,
+// light wash, a solid hairline grid, a dashed line for the safety cushion,
 // 8px markers with a 2px ring in the card color, and the peak as the one
 // direct label. Experiences are neutral ink, so the three colors mean only
 // how money is taxed.
@@ -32,7 +33,7 @@ const tick = { fill: ink.secondary, fontSize: 12 }
 const centsKey = (group: TaxGroup) => `${group.key}Cents` as const
 
 /** Your balance at each age, split by how it's taxed, with experiences marked. Loaded lazily. */
-export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) {
+export function NetWorthChart({ points, cushionLabel, peak }: NetWorthChartProps) {
   // Only groups you have money in get a band and a legend entry.
   const groups = taxGroups.filter((group) => points.some((p) => p[centsKey(group)] !== 0))
   const experiencePoints = points.filter((p) => p.experiences.length > 0)
@@ -55,6 +56,15 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-foreground" aria-hidden />
             Experience
+          </span>
+        )}
+        {cushionLabel && (
+          <span className="flex items-center gap-1.5">
+            <span
+              className="w-3 border-t-[1.5px] border-dashed border-muted-foreground"
+              aria-hidden
+            />
+            {cushionLabel}
           </span>
         )}
       </figcaption>
@@ -86,22 +96,21 @@ export function NetWorthChart({ points, floorCents, peak }: NetWorthChartProps) 
                 <ChartTooltip
                   point={props.active ? points.find((p) => p.age === props.label) : undefined}
                   groups={groups}
+                  showCushion={cushionLabel !== undefined}
                 />
               )}
             />
-            {floorCents > 0 && (
-              <ReferenceLine
-                y={floorCents}
-                ifOverflow="extendDomain"
+            {cushionLabel && (
+              <Line
+                type="linear"
+                dataKey="floorCents"
+                name="Safety cushion"
                 stroke={ink.secondary}
                 strokeWidth={1.5}
                 strokeDasharray="6 4"
-                label={{
-                  value: `Safety cushion ${formatCentsCompact(floorCents)}`,
-                  position: 'insideBottomRight',
-                  fill: ink.secondary,
-                  fontSize: 12,
-                }}
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
               />
             )}
             {groups.map((group) => (
@@ -162,9 +171,11 @@ function peakLabelPosition(points: ChartPoint[], peakAge: number) {
 function ChartTooltip({
   point,
   groups,
+  showCushion,
 }: {
   point: ChartPoint | undefined
   groups: readonly TaxGroup[]
+  showCushion: boolean
 }) {
   if (!point) return null
   return (
@@ -189,6 +200,11 @@ function ChartTooltip({
           {experience.title} · {formatDollars(experience.costCents)}
         </p>
       ))}
+      {showCushion && (
+        <p className="text-xs text-muted-foreground">
+          Safety cushion {formatDollars(point.floorCents)}
+        </p>
+      )}
     </div>
   )
 }
