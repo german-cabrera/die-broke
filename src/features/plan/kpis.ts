@@ -1,19 +1,19 @@
 import type { Plan, Projection } from '@/engine'
 import { formatCentsCompact } from '@/lib/money'
 
-export type KpiKey = 'today' | 'retirement' | 'peak' | 'runsOut' | 'ending' | 'spendable'
-
 /** One headline number in the banner. */
 export interface Kpi {
-  key: KpiKey
+  /** Names the number, so it can be matched with itself before an edit. */
+  key: string
   label: string
-  /** Cents (cents a year for spendable), animated and compared; null when the value is words. */
+  /** Cents (a year or a month, as per says), animated and compared; null when the value is words. */
   amount: number | null
   /** Shown when amount is null: "Never", "At 70", "No limit". */
   text: string
   detail: string
   warning: boolean
-  perYear: boolean
+  /** A yearly or monthly amount, or null for a balance. */
+  per: 'year' | 'month' | null
 }
 
 interface KpiInputs {
@@ -32,7 +32,7 @@ const kpi = (fields: Partial<Kpi> & Pick<Kpi, 'key' | 'label' | 'detail'>): Kpi 
   amount: null,
   text: '',
   warning: false,
-  perYear: false,
+  per: null,
   ...fields,
 })
 
@@ -102,7 +102,7 @@ export function planKpis({
       amount: finite ? spendableCents : null,
       text: spendableCents === null ? '–' : 'No limit',
       warning: finite && spendableCents < 0,
-      perYear: true,
+      per: 'year',
       detail:
         finite && spendableCents < 0
           ? "Cut this, in today's dollars"
@@ -112,10 +112,11 @@ export function planKpis({
   return kpis
 }
 
-/** An amount as the banner shows it: "$1.5M", or "+$9K/yr" for a yearly amount. */
-export function formatKpiAmount(cents: number, perYear: boolean): string {
-  if (!perYear) return formatCentsCompact(cents)
-  return `${cents < 0 ? '−' : '+'}${formatCentsCompact(Math.abs(cents))}/yr`
+/** An amount as the banner shows it: "$1.5M", "+$9K/yr" added a year, or "$6,725/mo" a month. */
+export function formatKpiAmount(cents: number, per: Kpi['per']): string {
+  if (per === 'year') return `${cents < 0 ? '−' : '+'}${formatCentsCompact(Math.abs(cents))}/yr`
+  if (per === 'month') return `${formatCentsCompact(cents)}/mo`
+  return formatCentsCompact(cents)
 }
 
 export interface KpiChange {
@@ -136,7 +137,7 @@ export function kpiChange(now: Kpi, before: Kpi | undefined): KpiChange | null {
   const beforeWords = before.amount === null ? before.text : null
   const was =
     nowWords !== beforeWords
-      ? (beforeWords ?? formatKpiAmount(before.amount ?? 0, before.perYear))
+      ? (beforeWords ?? formatKpiAmount(before.amount ?? 0, before.per))
       : now.detail !== before.detail
         ? before.detail
         : null
@@ -152,7 +153,7 @@ export function describeChanges(now: Kpi[], before: Kpi[]): string {
         before.find((b) => b.key === k.key),
       )
       if (!change) return null
-      const value = k.amount === null ? k.text : formatKpiAmount(k.amount, k.perYear)
+      const value = k.amount === null ? k.text : formatKpiAmount(k.amount, k.per)
       const moved =
         change.delta !== null
           ? `${change.delta > 0 ? 'up' : 'down'} ${formatCentsCompact(Math.abs(change.delta))}`

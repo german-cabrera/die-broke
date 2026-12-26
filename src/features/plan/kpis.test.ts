@@ -65,7 +65,7 @@ describe('planKpis', () => {
     expect(byKey(kpis, 'peak')?.detail).toBe(`At ${projection.summary.peak.age}`)
     expect(byKey(kpis, 'runsOut')).toMatchObject({ text: 'Never', warning: false })
     expect(byKey(kpis, 'ending')).toMatchObject({ label: 'Left at 50', detail: 'Target $0' })
-    expect(byKey(kpis, 'spendable')).toMatchObject({ amount: 5_000_00, perYear: true })
+    expect(byKey(kpis, 'spendable')).toMatchObject({ amount: 5_000_00, per: 'year' })
   })
 
   it('leaves out retirement once you are retired', () => {
@@ -96,10 +96,11 @@ describe('planKpis', () => {
 })
 
 describe('formatKpiAmount', () => {
-  it('formats amounts and yearly amounts', () => {
-    expect(formatKpiAmount(1_528_367_00, false)).toBe('$1.5M')
-    expect(formatKpiAmount(902_516, true)).toBe('+$9,025/yr')
-    expect(formatKpiAmount(-500_000, true)).toBe('−$5,000/yr')
+  it('formats balances, yearly and monthly amounts', () => {
+    expect(formatKpiAmount(1_528_367_00, null)).toBe('$1.5M')
+    expect(formatKpiAmount(902_516, 'year')).toBe('+$9,025/yr')
+    expect(formatKpiAmount(-500_000, 'year')).toBe('−$5,000/yr')
+    expect(formatKpiAmount(672_500, 'month')).toBe('$6,725/mo')
   })
 })
 
@@ -111,7 +112,7 @@ describe('kpiChange', () => {
     text: '',
     detail,
     warning: false,
-    perYear: false,
+    per: null,
   })
   const runsOut = (text: string): Kpi => ({ ...peak(0), key: 'runsOut', amount: null, text })
 

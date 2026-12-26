@@ -100,7 +100,7 @@ function KpiTile({ kpi, before }: { kpi: Kpi; before: Kpi | undefined }) {
         className={`flex items-center gap-1 text-xl font-semibold tracking-tight tabular-nums ${kpi.warning ? 'text-destructive' : ''}`}
       >
         {kpi.warning && <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />}
-        {kpi.amount === null ? kpi.text : <Amount cents={kpi.amount} perYear={kpi.perYear} />}
+        {kpi.amount === null ? kpi.text : <Amount cents={kpi.amount} per={kpi.per} />}
       </dd>
       <dd className="truncate text-xs text-muted-foreground">
         {change ? <Change change={change} /> : kpi.detail}
@@ -110,9 +110,9 @@ function KpiTile({ kpi, before }: { kpi: Kpi; before: Kpi | undefined }) {
 }
 
 /** Counts to each new amount instead of jumping to it. */
-function Amount({ cents, perYear }: { cents: number; perYear: boolean }) {
+function Amount({ cents, per }: { cents: number; per: Kpi['per'] }) {
   const shown = useTweened(cents, mix, 700)
-  return formatKpiAmount(shown, perYear)
+  return formatKpiAmount(shown, per)
 }
 
 function Change({ change }: { change: NonNullable<ReturnType<typeof kpiChange>> }) {
