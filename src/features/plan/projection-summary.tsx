@@ -15,7 +15,7 @@ interface ProjectionSummaryProps {
 /** The headline numbers above the chart. */
 export function ProjectionSummary({ plan, projection, spendable }: ProjectionSummaryProps) {
   const { peak, depletionAge, floorBreachAge, endingCents } = projection.summary
-  const assumedReturn = `Assumes ${fractionToInput(projection.expectedReturn)}% a year`
+  const assumedReturn = `Assumes ${fractionToInput(projection.expectedReturn)}% a year before inflation`
 
   return (
     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

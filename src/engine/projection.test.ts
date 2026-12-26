@@ -4,6 +4,7 @@ import {
   afterTaxCents,
   averageReturn,
   leftoverAccount,
+  realRate,
   runProjection,
   UNASSIGNED_CASH_ID,
 } from './projection'
@@ -17,7 +18,7 @@ describe('runProjection', () => {
   })
 
   it('taxes income at the flat rate and saves the rest', () => {
-    const { rows } = runProjection(makePlan({ taxRate: 0.2, incomes: [amount(5_000_000, 30, 32)] }))
+    const { rows } = runProjection(makePlan({ taxRate: 0.2, incomes: [income(5_000_000, 30, 32)] }))
 
     expect(rows[0]).toMatchObject({
       incomeCents: 5_000_000,
@@ -48,7 +49,7 @@ describe('runProjection', () => {
     const plan = makePlan({
       endAge: 30,
       accounts: [cash(0, 0.1)],
-      incomes: [amount(1_000_000, 30)],
+      incomes: [income(1_000_000, 30, 30)],
     })
 
     expect(runProjection(plan).rows[0]).toMatchObject({ growthCents: 50_000, endCents: 1_050_000 })
@@ -190,7 +191,7 @@ describe('projection summary', () => {
     // Saves $20,000 a year at ages 30-31, then spends $15,000 a year.
     const plan = makePlan({
       endAge: 34,
-      incomes: [amount(2_000_000, 30, 31)],
+      incomes: [income(2_000_000, 30, 31)],
       spending: [amount(1_500_000, 32, 34)],
     })
     const { summary } = runProjection(plan)
@@ -308,11 +309,22 @@ describe('leftover money', () => {
     const plan = makePlan({
       endAge: 30,
       accounts: [account('401k', 0, 0.05)],
-      incomes: [amount(1_000_000, 30)],
+      incomes: [income(1_000_000, 30, 30)],
     })
     const { rows } = runProjection(plan)
 
     expect(rows[0].accountEndCents[UNASSIGNED_CASH_ID]).toBe(1_000_000)
+  })
+
+  it('keeps the added cash account up with inflation', () => {
+    const plan = makePlan({
+      endAge: 31,
+      inflationRate: 0.03,
+      incomes: [income(1_000_000, 30, 30)],
+    })
+    const { rows } = runProjection(plan)
+
+    expect(rows[1]).toMatchObject({ growthCents: 0, endCents: 1_000_000 })
   })
 })
 
@@ -320,7 +332,7 @@ describe('contributions', () => {
   it('takes 401k contributions before tax, with the employer match on top', () => {
     // $100,000 salary, 10% to the 401k plus a 4% match, taxed at 20%:
     // tax is 20% of $90,000, and the leftover $72,000 goes to cash.
-    const salary = amount(10_000_000, 30)
+    const salary = income(10_000_000, 30, 30)
     const k401 = account('401k', 0)
     const savings = cash(0)
     const plan = makePlan({
@@ -350,7 +362,7 @@ describe('contributions', () => {
       taxRate: 0.2,
       accounts: [roth, savings],
       contributions: [fixed(roth, 600_000, 30)],
-      incomes: [amount(5_000_000, 30)],
+      incomes: [income(5_000_000, 30, 30)],
     })
     const [row] = runProjection(plan).rows
 
@@ -363,7 +375,7 @@ describe('contributions', () => {
   })
 
   it('stops a percent contribution when its income ends, and a fixed one after its ages', () => {
-    const salary = amount(1_000_000, 30)
+    const salary = income(1_000_000, 30, 30)
     const k401 = account('401k', 0)
     const roth = account('roth', 0)
     const plan = makePlan({
@@ -389,7 +401,7 @@ describe('contributions', () => {
         fixed(home, 100_000, 30),
         { ...fixed(home, 100_000, 30), accountId: 'missing' },
       ],
-      incomes: [amount(1_000_000, 30)],
+      incomes: [income(1_000_000, 30, 30)],
     })
     const [row] = runProjection(plan).rows
 
@@ -574,6 +586,90 @@ describe('withdrawals', () => {
     expect(rows[0]).toMatchObject({ withdrawalsCents: 700_000, taxesCents: 100_000 })
     expect(rows[0].accountEndCents[UNASSIGNED_CASH_ID]).toBe(-300_000)
     expect(summary.depletionAge).toBe(30)
+  })
+})
+
+describe('inflation', () => {
+  it('turns a rate before inflation into one after it', () => {
+    expect(realRate(0.1, 0.03)).toBeCloseTo(0.067961, 6)
+    expect(realRate(0.03, 0.03)).toBe(0)
+    // Exact, without floating-point noise: 1.0815 / 1.03 is 1.04999999999999982.
+    expect(realRate(0.0815, 0.03)).toBe(0.05)
+    expect(realRate(0.05, 0)).toBe(0.05)
+  })
+
+  it('grows each account by its return after inflation', () => {
+    // $100,000 at 10% with 3% inflation: 1.10 / 1.03 = 1.067961..., so
+    // $6,796.12 of growth in today's dollars. Cash at 0% loses $291.26 of
+    // its $10,000: 1 / 1.03 = 0.970874...
+    const brokerage = account('taxable', 10_000_000, 0.1)
+    const savings = cash(1_000_000, 0)
+    const plan = makePlan({ endAge: 30, inflationRate: 0.03, accounts: [brokerage, savings] })
+    const [row] = runProjection(plan).rows
+
+    expect(row.accountEndCents).toEqual({
+      [brokerage.id]: 10_679_612,
+      [savings.id]: 970_874,
+    })
+  })
+
+  it('raises an income by its raise after inflation, and savings that are a share of it', () => {
+    // $100,000 with 5% raises and 3% inflation grows 1.05 / 1.03 a year in
+    // today's dollars: $101,941.75, then $103,921.20.
+    const k401 = account('401k', 0)
+    const salary = income(10_000_000, 30, null, 0.05)
+    const plan = makePlan({
+      retirementAge: 33,
+      inflationRate: 0.03,
+      accounts: [k401],
+      incomes: [salary],
+      contributions: [percentOf(salary, k401, 0.1)],
+    })
+    const { rows } = runProjection(plan)
+
+    expect(rows.map((row) => row.incomeCents)).toEqual([10_000_000, 10_194_175, 10_392_120])
+    expect(rows.map((row) => row.preTaxContributionsCents)).toEqual([
+      1_000_000, 1_019_418, 1_039_212,
+    ])
+  })
+
+  it('keeps an income flat when its raise is blank or matches inflation', () => {
+    const plan = makePlan({
+      retirementAge: 33,
+      inflationRate: 0.03,
+      incomes: [income(5_000_000, 30), income(1_000_000, 30, null, 0.03)],
+    })
+
+    expect(runProjection(plan).rows.map((row) => row.incomeCents)).toEqual([
+      6_000_000, 6_000_000, 6_000_000,
+    ])
+  })
+
+  it('shrinks a pension with no raise, from when it starts', () => {
+    // $20,000 a year from 31 with no cost-of-living increase: worth
+    // $20,000 / 1.03 = $19,417.48 of today's dollars a year later.
+    const plan = makePlan({
+      inflationRate: 0.03,
+      incomes: [income(2_000_000, 31, 32, 0)],
+    })
+
+    expect(runProjection(plan).rows.map((row) => row.incomeCents)).toEqual([
+      0, 2_000_000, 1_941_748,
+    ])
+  })
+
+  it('compounds a raise from now for an income that started in the past', () => {
+    const plan = makePlan({
+      retirementAge: 33,
+      inflationRate: 0.03,
+      incomes: [income(10_000_000, 25, null, 0.05)],
+    })
+
+    expect(runProjection(plan).rows[0].incomeCents).toBe(10_000_000)
+  })
+
+  it('rejects inflation of -100% or less', () => {
+    expect(() => runProjection(makePlan({ inflationRate: -1 }))).toThrow(RangeError)
   })
 })
 

@@ -86,6 +86,14 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
               error={errors.taxRate?.message}
               {...register('taxRate')}
             />
+            <TextField
+              id={`${id}-inflation`}
+              label="Inflation (% a year)"
+              inputMode="decimal"
+              hint="About 3% is the long-run US average. Everything is shown in today's dollars, so returns and raises are counted after it."
+              error={errors.inflation?.message}
+              {...register('inflation')}
+            />
           </div>
           <FormError message={errors.root?.message} />
           <div className="flex items-center gap-3">

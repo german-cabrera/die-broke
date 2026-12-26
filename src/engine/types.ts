@@ -1,8 +1,9 @@
 /**
  * Inputs and outputs of the projection engine.
  *
- * All money is integer cents in today's dollars, and all rates are real
- * (after inflation) yearly fractions: 0.05 means 5%.
+ * All money is integer cents in today's dollars. Rates are yearly fractions
+ * (0.05 means 5%). Returns and raises are given before inflation, the way
+ * they're quoted, and the engine takes inflation out of them itself.
  */
 
 export type AccountType = 'cash' | 'taxable' | '401k' | 'roth' | 'home'
@@ -17,7 +18,7 @@ export interface Account {
   id: string
   type: AccountType
   balanceCents: number
-  /** Expected yearly real return, e.g. 0.05. */
+  /** Expected yearly return before inflation, e.g. 0.1. */
   expectedReturn: number
 }
 
@@ -38,9 +39,15 @@ export interface YearlyAmount {
  */
 export interface Income {
   id: string
+  /** In today's dollars, for its first projected year. */
   yearlyCents: number
   startAge: number
   endAge: number | null
+  /**
+   * The yearly raise before inflation, e.g. 0.05, compounding from its first
+   * projected year. null keeps up with inflation: flat in today's dollars.
+   */
+  raiseRate: number | null
 }
 
 /**
@@ -94,6 +101,8 @@ export interface Plan {
   targetEndingCents: number
   /** One flat effective tax rate, e.g. 0.22. */
   taxRate: number
+  /** Yearly inflation, e.g. 0.03: what's taken out of returns and raises. */
+  inflationRate: number
   accounts: Account[]
   contributions: Contribution[]
   incomes: Income[]
@@ -170,8 +179,8 @@ export interface ProjectionSummary {
 
 export interface Projection {
   /**
-   * Your accounts' average return at the start, weighted by balance: what
-   * spendable assumes, on average.
+   * Your accounts' average return before inflation at the start, weighted by
+   * balance: what spendable assumes, on average.
    */
   expectedReturn: number
   /** Today's balances, before the first year, grouped by how they're taxed. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { runProjection } from './projection'
 import { spendableEveryYear, spendableThisYear } from './spendable'
-import { amount, cash, makePlan } from './test/plan'
+import { amount, cash, income, makePlan } from './test/plan'
 
 describe('spendableEveryYear', () => {
   it('spreads spare money evenly over the years', () => {
@@ -22,7 +22,7 @@ describe('spendableEveryYear', () => {
     const plan = makePlan({
       floorCents: 500_000,
       accounts: [cash(1_000_000)],
-      incomes: [amount(3_000_000, 32)],
+      incomes: [income(3_000_000, 32, 32)],
     })
 
     expect(spendableEveryYear(plan)).toBe(250_000)
@@ -45,7 +45,7 @@ describe('spendableEveryYear', () => {
         cash(15_000_000, 0.05),
         { ...cash(40_000_000), type: '401k', expectedReturn: 0.06 },
       ],
-      incomes: [amount(12_000_000, 30, 55), amount(3_000_000, 67, 90)],
+      incomes: [income(12_000_000, 30, 55), income(3_000_000, 67, 90)],
       spending: [amount(5_000_000, 30, 90)],
       experiences: [amount(1_200_000, 35), amount(500_000, 40, 60)],
     })
@@ -67,7 +67,7 @@ describe('spendableThisYear', () => {
       endAge: 70,
       floorCents: 1_000_000,
       accounts: [cash(20_000_000, 0.04)],
-      incomes: [amount(6_000_000, 30, 60)],
+      incomes: [income(6_000_000, 30, 60)],
       spending: [amount(4_000_000, 30, 70)],
     })
     const extra = spendableThisYear(plan)

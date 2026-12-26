@@ -51,7 +51,7 @@ export function IncomeForm({ income, ages, onDone }: IncomeFormProps) {
           label="Per year, before tax ($)"
           inputMode="decimal"
           placeholder="90,000"
-          hint="Gross. Add 401(k) savings and any employer match under Savings."
+          hint="Gross, in today's dollars. Add 401(k) savings and any employer match under Savings."
           error={errors.yearly?.message}
           {...register('yearly')}
         />
@@ -85,6 +85,15 @@ export function IncomeForm({ income, ages, onDone }: IncomeFormProps) {
             {...register('untilRetirement')}
           />
         </div>
+        <TextField
+          id={`${id}-raise`}
+          label="Yearly raise (%)"
+          inputMode="decimal"
+          placeholder="Keeps up with inflation"
+          hint="Before inflation. Blank keeps up with inflation, like Social Security. Use 0 for a pension with no cost-of-living increase."
+          error={errors.raise?.message}
+          {...register('raise')}
+        />
       </div>
       <FormError message={errors.root?.message} />
       <FormButtons submitting={isSubmitting} onCancel={onDone} />

@@ -23,6 +23,7 @@ const profile: AboutYouInput = {
   floorCents: 0,
   targetEndingCents: 0,
   taxRate: 0.22,
+  inflationRate: 0.03,
 }
 
 /** Lets the clock move on, so timestamps differ. */
@@ -74,7 +75,13 @@ describe('saving records', () => {
   })
 
   it('saves every kind of list record', async () => {
-    await saveIncome({ name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: 55 })
+    await saveIncome({
+      name: 'Salary',
+      yearlyCents: 9_000_000,
+      startAge: 35,
+      endAge: 55,
+      raiseRate: null,
+    })
     await saveSpending({
       name: 'Rent',
       kind: 'survival',
@@ -99,8 +106,27 @@ describe('validation', () => {
     expect(await listAccounts()).toEqual([])
   })
 
+  it('keeps raises and inflation within range', async () => {
+    const salary = { name: 'Salary', yearlyCents: 1, startAge: 35, endAge: null }
+
+    await expect(saveIncome({ ...salary, raiseRate: 0.6 })).rejects.toThrow()
+    await expect(saveProfile({ ...profile, inflationRate: 0.25 })).rejects.toThrow()
+    expect(await listIncomes()).toEqual([])
+
+    await saveIncome({ ...salary, raiseRate: 0.05 })
+    await tick()
+    await saveIncome({ ...salary, raiseRate: null })
+    expect((await listIncomes()).map((income) => income.raiseRate)).toEqual([0.05, null])
+  })
+
   it('requires the start age to be at or before the end age', async () => {
-    const income = { name: 'Salary', yearlyCents: 9_000_000, startAge: 50, endAge: 40 }
+    const income = {
+      name: 'Salary',
+      yearlyCents: 9_000_000,
+      startAge: 50,
+      endAge: 40,
+      raiseRate: null,
+    }
 
     await expect(saveIncome(income)).rejects.toThrow('Start age must be at or before end age')
   })
@@ -184,6 +210,7 @@ describe('contributions', () => {
       yearlyCents: 9_000_000,
       startAge: 35,
       endAge: 55,
+      raiseRate: null,
     })
     await saveContribution({
       accountId: k401,
@@ -213,7 +240,13 @@ describe('contributions', () => {
   })
 
   it('can end at retirement, like income', async () => {
-    await saveIncome({ name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: null })
+    await saveIncome({
+      name: 'Salary',
+      yearlyCents: 9_000_000,
+      startAge: 35,
+      endAge: null,
+      raiseRate: null,
+    })
     await saveContribution({
       accountId: 'a',
       kind: 'fixed',

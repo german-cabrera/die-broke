@@ -46,7 +46,7 @@ function countedAccounts(plan: Plan): CountedAccount[] {
  * Where a surplus goes, such as Social Security beyond what you spend, and
  * where a shortfall no account can cover shows: the first cash account,
  * otherwise the first brokerage account. With neither, the engine adds an
- * empty cash account earning 0%.
+ * empty cash account that keeps up with inflation: 0% after it.
  */
 export function leftoverAccount(plan: Plan): CountedAccount {
   const counted = countedAccounts(plan)
@@ -56,9 +56,23 @@ export function leftoverAccount(plan: Plan): CountedAccount {
       id: UNASSIGNED_CASH_ID,
       type: 'cash',
       balanceCents: 0,
-      expectedReturn: 0,
+      expectedReturn: plan.inflationRate,
     }
   )
+}
+
+/**
+ * A rate before inflation, as it's quoted, turned into one after inflation:
+ * 10% with 3% inflation is about 6.8%. Not just 10% minus 3%: a dollar
+ * earning 10% is worth 1.10 dollars a year later, which buy what 1.10 / 1.03
+ * dollars buy today.
+ *
+ * Rounded to 12 decimals to clear floating-point noise, so 8.15% with 3%
+ * inflation is exactly 5%. Otherwise a rate a hair under 5% would round some
+ * half-cents of growth down instead of up.
+ */
+export function realRate(rate: number, inflationRate: number): number {
+  return Math.round(((1 + rate) / (1 + inflationRate) - 1) * 1e12) / 1e12
 }
 
 /**
@@ -70,8 +84,9 @@ export function afterTaxCents(byTax: Record<TaxTreatment, number>, taxRate: numb
 }
 
 /**
- * The counted accounts' average return, weighted by starting balance. With
- * nothing to weight by, it's the plain average; with no accounts, 0.
+ * The counted accounts' average return before inflation, weighted by
+ * starting balance. With nothing to weight by, it's the plain average; with
+ * no accounts, 0.
  */
 export function averageReturn(plan: Plan): number {
   const counted = countedAccounts(plan)
@@ -94,11 +109,25 @@ function isActive(
   return age >= range.startAge && age <= (range.endAge ?? retirementAge - 1)
 }
 
-function totalAt(age: number, amounts: (YearlyAmount | Income)[], retirementAge: number): number {
+function totalAt(age: number, amounts: YearlyAmount[], retirementAge: number): number {
   return amounts.reduce(
     (sum, a) => (isActive(age, a, retirementAge) ? sum + a.yearlyCents : sum),
     0,
   )
+}
+
+/**
+ * One income at this age, in today's dollars, or 0 outside its range. Its
+ * raise compounds from its first projected year: its start age, or now if
+ * it has already started. Worked out from the entered amount every year,
+ * so rounding never builds up.
+ */
+function incomeAt(income: Income, age: number, plan: Plan): number {
+  if (!isActive(age, income, plan.retirementAge)) return 0
+  if (income.raiseRate === null) return income.yearlyCents
+  const years = age - Math.max(income.startAge, plan.startAge)
+  const growth = (1 + realRate(income.raiseRate, plan.inflationRate)) ** years
+  return Math.round(income.yearlyCents * growth)
 }
 
 /** What you and your employer put in through one contribution at this age. */
@@ -110,12 +139,10 @@ function contributionAt(contribution: Contribution, age: number, plan: Plan) {
     }
   }
   const income = plan.incomes.find((i) => i.id === contribution.incomeId)
-  if (!income || !isActive(age, income, plan.retirementAge)) {
-    return { ownCents: 0, employerCents: 0 }
-  }
+  const incomeCents = income ? incomeAt(income, age, plan) : 0
   return {
-    ownCents: Math.round(income.yearlyCents * contribution.percent),
-    employerCents: Math.round(income.yearlyCents * contribution.employerPercent),
+    ownCents: Math.round(incomeCents * contribution.percent),
+    employerCents: Math.round(incomeCents * contribution.employerPercent),
   }
 }
 
@@ -175,8 +202,12 @@ function withdraw(
  *    A shortfall is withdrawn: cash, then brokerage, then 401k (taxed as it
  *    comes out), then Roth. What no account can cover takes the leftover
  *    account below zero.
- * 5. Each account earns its own return on its start-of-year balance plus
- *    half the year's flows into or out of it. A negative balance earns nothing.
+ * 5. Each account earns its own return, after inflation, on its
+ *    start-of-year balance plus half the year's flows into or out of it. A
+ *    negative balance earns nothing.
+ *
+ * Everything is in today's dollars. Incomes change by their raise after
+ * inflation; other amounts stay flat in today's dollars.
  */
 export function runProjection(plan: Plan, options: ProjectionOptions = {}): Projection {
   if (
@@ -189,12 +220,18 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
       `Invalid ages: startAge ${plan.startAge}, endAge ${plan.endAge}, retirementAge ${plan.retirementAge}`,
     )
   }
+  if (!(plan.inflationRate > -1)) {
+    throw new RangeError(`Invalid inflation rate: ${plan.inflationRate}`)
+  }
   const { extraEveryYearCents = 0, extraFirstYearCents = 0 } = options
 
   const leftover = leftoverAccount(plan)
   const counted = countedAccounts(plan)
   const accounts = counted.some((a) => a.id === leftover.id) ? counted : [...counted, leftover]
   const byId = new Map(accounts.map((a) => [a.id, a]))
+  const realReturns = new Map(
+    accounts.map((a) => [a.id, realRate(a.expectedReturn, plan.inflationRate)]),
+  )
   const balances = new Map(accounts.map((a) => [a.id, a.balanceCents]))
   const sum = (values: Iterable<number>) => [...values].reduce((total, v) => total + v, 0)
   const byTax = (cents: (account: CountedAccount) => number) => {
@@ -227,7 +264,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     }
 
     // 2. Tax on income, after pre-tax contributions.
-    const incomeCents = totalAt(age, plan.incomes, plan.retirementAge)
+    const incomeCents = plan.incomes.reduce((sum, income) => sum + incomeAt(income, age, plan), 0)
     const incomeTaxCents = Math.round(
       Math.max(incomeCents - preTaxContributionsCents, 0) * plan.taxRate,
     )
@@ -271,7 +308,7 @@ export function runProjection(plan: Plan, options: ProjectionOptions = {}): Proj
     for (const account of accounts) {
       const start = balances.get(account.id) ?? 0
       const flow = flows.get(account.id) ?? 0
-      const growth = Math.round(Math.max(start + flow / 2, 0) * account.expectedReturn)
+      const growth = Math.round(Math.max(start + flow / 2, 0) * (realReturns.get(account.id) ?? 0))
       const end = start + flow + growth
       growthCents += growth
       accountEndCents[account.id] = end

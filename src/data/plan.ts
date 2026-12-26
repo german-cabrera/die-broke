@@ -79,6 +79,7 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
     floorCents: profile.floorCents,
     targetEndingCents: profile.targetEndingCents,
     taxRate: profile.taxRate,
+    inflationRate: profile.inflationRate,
     accounts: records.accounts.map(({ id, type, balanceCents, expectedReturn }) => ({
       id,
       type,
@@ -104,7 +105,7 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
             employerPercent: c.employerPercent,
           },
     ),
-    incomes: records.incomes.map(yearly),
+    incomes: records.incomes.map((income) => ({ ...yearly(income), raiseRate: income.raiseRate })),
     spending: records.spending.map(yearly),
     experiences: records.experiences.flatMap((e) =>
       e.targetAge === null
