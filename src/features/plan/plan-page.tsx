@@ -91,7 +91,11 @@ export function PlanPage() {
         addLabel="Add income"
         describe={(income) => ({
           primary: income.name,
-          secondary: `${formatCents(income.yearlyCents)} a year, ${ages(income.startAge, income.endAge)}`,
+          secondary: `${formatCents(income.yearlyCents)} a year, ${ages(income.startAge, income.endAge)}, ${
+            income.raiseRate === null
+              ? 'rises with inflation'
+              : `${fractionToInput(income.raiseRate)}% raises`
+          }`,
         })}
         renderForm={(income, close) => (
           <IncomeForm income={income} ages={planAges} onDone={close} />

@@ -9,6 +9,7 @@ import {
   incomeFormValues,
   profileFormSchema,
   profileFormValues,
+  returnForType,
   retirementFormSchema,
   retirementFormValues,
   spendingFormSchema,
@@ -195,6 +196,17 @@ describe('account form', () => {
 
     expect(errorOn(result, 'balance')).toBe('Enter an amount like 4500 or 1,250.50')
     expect(errorOn(result, 'expectedReturn')).toBe('Enter a percent from -50 to 50')
+  })
+
+  it("starts a new 401(k) at the S&P 500's long-run 10%", () => {
+    expect(accountFormValues()).toMatchObject({ type: '401k', expectedReturn: '10' })
+  })
+
+  it("moves a new account to its type's default return, unless you typed your own", () => {
+    expect(returnForType('10', '401k', 'cash')).toBe('0')
+    expect(returnForType('0', 'cash', 'roth')).toBe('10')
+    expect(returnForType('7', '401k', 'cash')).toBe('7')
+    expect(returnForType('', 'cash', 'taxable')).toBe('')
   })
 })
 

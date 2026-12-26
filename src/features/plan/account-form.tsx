@@ -7,7 +7,7 @@ import { SelectField } from '@/components/select-field'
 import { accountTypes, saveAccount, type Account, type AccountInput } from '@/data'
 import { errorMessage } from '@/lib/errors'
 
-import { accountFormSchema, accountFormValues } from './form-schemas'
+import { accountFormSchema, accountFormValues, returnForType } from './form-schemas'
 import { accountTypeHints, accountTypeLabels } from './labels'
 
 interface AccountFormProps {
@@ -22,6 +22,8 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
     control,
     register,
     handleSubmit,
+    getValues,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -29,6 +31,11 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
     defaultValues: accountFormValues(account),
   })
   const type = useWatch({ control, name: 'type' })
+
+  // A new account's return follows its type, until you type your own.
+  function onTypeChange(next: Account['type']) {
+    if (!account) setValue('expectedReturn', returnForType(getValues('expectedReturn'), type, next))
+  }
 
   async function onSubmit(values: AccountInput) {
     try {
@@ -57,6 +64,7 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
           hint={accountTypeHints[type]}
           options={accountTypes}
           labels={accountTypeLabels}
+          onValueChange={onTypeChange}
         />
         <TextField
           id={`${id}-balance`}
@@ -70,8 +78,7 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
           id={`${id}-expectedReturn`}
           label="Expected return (% a year)"
           inputMode="decimal"
-          placeholder="10"
-          hint="Before inflation, the way returns are quoted: about 10% for stock index funds, close to 0% for checking."
+          hint="Before inflation, the way returns are quoted. Stock index funds have averaged about 10%; checking pays close to 0%."
           error={errors.expectedReturn?.message}
           {...register('expectedReturn')}
         />

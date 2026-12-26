@@ -19,6 +19,8 @@ interface SelectFieldProps<T extends FieldValues, Out extends FieldValues, V ext
   error?: string
   options: readonly V[]
   labels: Record<V, string>
+  /** Called when the person picks an option, after the form has it. */
+  onValueChange?: (value: V) => void
 }
 
 /** A dropdown in a Field, wired to react-hook-form. */
@@ -31,6 +33,7 @@ export function SelectField<T extends FieldValues, Out extends FieldValues, V ex
   error,
   options,
   labels,
+  onValueChange,
 }: SelectFieldProps<T, Out, V>) {
   return (
     <Field id={id} label={label} hint={hint} error={error}>
@@ -38,7 +41,13 @@ export function SelectField<T extends FieldValues, Out extends FieldValues, V ex
         control={control}
         name={name}
         render={({ field }) => (
-          <Select value={field.value} onValueChange={field.onChange}>
+          <Select
+            value={field.value}
+            onValueChange={(value: V) => {
+              field.onChange(value)
+              onValueChange?.(value)
+            }}
+          >
             <SelectTrigger
               id={id}
               className="w-full"

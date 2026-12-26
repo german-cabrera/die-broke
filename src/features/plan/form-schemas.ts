@@ -170,6 +170,31 @@ export function retirementFormValues(profile: Profile): RetirementFormValues {
 
 // Accounts
 
+/**
+ * What a new account's return starts at, before inflation, until you type
+ * your own. Invested accounts: about the S&P 500's long-run average since
+ * 1926. Cash: checking pays close to nothing. A home isn't counted, so its
+ * return is only for reference: about inflation.
+ */
+export const defaultReturns: Record<Account['type'], number> = {
+  cash: 0,
+  taxable: 0.1,
+  '401k': 0.1,
+  roth: 0.1,
+  home: 0.03,
+}
+
+/**
+ * The return a new account shows after its type changes from one to the
+ * other: the new type's default while it still shows the old one's, so a
+ * return you typed is never replaced.
+ */
+export function returnForType(shown: string, from: Account['type'], to: Account['type']): string {
+  return shown === fractionToInput(defaultReturns[from])
+    ? fractionToInput(defaultReturns[to])
+    : shown
+}
+
 export const accountFormSchema = z
   .object({
     name: z.string(),
@@ -183,7 +208,14 @@ export const accountFormSchema = z
 export type AccountFormValues = z.input<typeof accountFormSchema>
 
 export function accountFormValues(account?: Account): AccountFormValues {
-  if (!account) return { name: '', type: '401k', balance: '', expectedReturn: '' }
+  if (!account) {
+    return {
+      name: '',
+      type: '401k',
+      balance: '',
+      expectedReturn: fractionToInput(defaultReturns['401k']),
+    }
+  }
   return {
     name: account.name,
     type: account.type,
