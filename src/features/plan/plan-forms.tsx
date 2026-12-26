@@ -33,10 +33,12 @@ interface PlanFormsProps {
   plan: Plan | null | undefined
   /** runProjection(plan), for the paycheck and retirement numbers. */
   projection: Projection | null | undefined
+  /** When given, the retirement card also shows amounts in the dollars of the year you retire. */
+  futureDollars?: { thisYear: number }
 }
 
 /** The cards where you enter your plan: about you, accounts, income, savings, retirement and other costs. */
-export function PlanForms({ plan, projection }: PlanFormsProps) {
+export function PlanForms({ plan, projection, futureDollars }: PlanFormsProps) {
   const profile = useProfile()
   const accounts = useAccounts()
   const incomes = useIncomes()
@@ -134,6 +136,15 @@ export function PlanForms({ plan, projection }: PlanFormsProps) {
           lastWorkingLivingCents={lastWorkingRow?.livingCents ?? null}
           atRetirementCents={lastWorkingRow?.endCents ?? null}
           stops={stopsAtRetirement(incomes ?? [], contributions ?? [], accounts ?? [])}
+          future={
+            plan && futureDollars
+              ? {
+                  inflationRate: plan.inflationRate,
+                  startAge: plan.startAge,
+                  thisYear: futureDollars.thisYear,
+                }
+              : undefined
+          }
         />
       )}
       <RecordList
