@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from 'react'
+import { useMemo } from 'react'
 
 import { RecordList } from '@/components/record-list'
 import {
@@ -15,7 +15,7 @@ import {
   useSpending,
   type Contribution,
 } from '@/data'
-import { runProjection } from '@/engine'
+import { runProjection, type Plan, type Projection } from '@/engine'
 import { formatCents } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -25,7 +25,7 @@ import { IncomeForm } from './income-form'
 import { accountTypeLabels, spendingKindLabels } from './labels'
 import { PaycheckBreakdown } from './paycheck-breakdown'
 import { ProfileForm } from './profile-form'
-import { ProjectionCard, type ProjectionCardProps } from './projection-card'
+import { ProjectionCard } from './projection-card'
 import { stopsAtRetirement } from './retirement'
 import { RetirementCard } from './retirement-card'
 import { SpendingForm } from './spending-form'
@@ -33,23 +33,33 @@ import { SpendingForm } from './spending-form'
 const ages = (from: number, through: number | null) =>
   through === null ? `from ${from} until you retire` : `ages ${from}–${through}`
 
-/**
- * Everything the projection needs, entered and edited in one place. The
- * working copy passes its own projection card; the rest is shared.
- */
-export function PlanPage({
-  projectionCard: ProjectionView = ProjectionCard,
-}: {
-  projectionCard?: ComponentType<ProjectionCardProps>
-}) {
+/** The projection, and everything it needs, entered and edited in one place. */
+export function PlanPage() {
+  const experiences = useExperiences()
+  const plan = usePlan()
+  const projection = useMemo(() => (plan ? runProjection(plan) : plan), [plan])
+  return (
+    <div className="grid gap-6">
+      <ProjectionCard plan={plan} projection={projection} experiences={experiences} />
+      <PlanForms plan={plan} projection={projection} />
+    </div>
+  )
+}
+
+interface PlanFormsProps {
+  /** undefined while loading, null until there's a usable profile. */
+  plan: Plan | null | undefined
+  /** runProjection(plan), for the paycheck and retirement numbers. */
+  projection: Projection | null | undefined
+}
+
+/** The cards where you enter your plan: about you, accounts, income, savings, retirement and other costs. */
+export function PlanForms({ plan, projection }: PlanFormsProps) {
   const profile = useProfile()
   const accounts = useAccounts()
   const incomes = useIncomes()
   const spending = useSpending()
   const contributions = useContributions()
-  const experiences = useExperiences()
-  const plan = usePlan()
-  const projection = useMemo(() => (plan ? runProjection(plan) : plan), [plan])
   const planAges = plan
     ? { current: plan.startAge, retirement: plan.retirementAge, end: plan.endAge }
     : null
@@ -75,7 +85,6 @@ export function PlanPage({
 
   return (
     <div className="grid gap-6">
-      <ProjectionView plan={plan} projection={projection} experiences={experiences} />
       {profile !== undefined && <ProfileForm profile={profile} />}
       <RecordList
         title="Accounts"

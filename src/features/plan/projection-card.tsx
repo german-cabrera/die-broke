@@ -31,7 +31,7 @@ const NetWorthChart = lazy(() =>
   import('./net-worth-chart').then((module) => ({ default: module.NetWorthChart })),
 )
 
-export interface ProjectionCardProps {
+interface ProjectionCardProps {
   /** undefined while loading, null until there's a usable profile. */
   plan: Plan | null | undefined
   /** runProjection(plan), run once by the page for every card that shows it. */

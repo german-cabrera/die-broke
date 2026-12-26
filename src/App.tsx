@@ -4,7 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ExperiencesPage } from '@/features/experiences/experiences-page'
 import { PlanPage } from '@/features/plan/plan-page'
-import { WorkingProjectionCard } from '@/features/working/working-projection-card'
+import { WorkingPlanPage } from '@/features/working/working-plan-page'
 import { useLocationHash } from '@/lib/use-location-hash'
 
 function App() {
@@ -16,7 +16,10 @@ function App() {
   }, [working])
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 px-4 py-10">
+    // The working copy is a dashboard, so it gets the width of the screen.
+    <main
+      className={`mx-auto flex min-h-svh flex-col gap-6 px-4 py-10 ${working ? 'max-w-7xl' : 'max-w-2xl'}`}
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-semibold">Die Broke</h1>
@@ -36,9 +39,7 @@ function App() {
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="experiences">Experiences</TabsTrigger>
           </TabsList>
-          <TabsContent value="plan">
-            {working ? <PlanPage projectionCard={WorkingProjectionCard} /> : <PlanPage />}
-          </TabsContent>
+          <TabsContent value="plan">{working ? <WorkingPlanPage /> : <PlanPage />}</TabsContent>
           <TabsContent value="experiences">
             <ExperiencesPage />
           </TabsContent>

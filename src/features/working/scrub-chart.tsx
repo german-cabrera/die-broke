@@ -8,6 +8,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 
 import type { Plan, Projection, TaxTreatment } from '@/engine'
@@ -27,11 +28,10 @@ import {
   totals,
 } from './chart-geometry'
 import { RadioSwitch } from './radio-switch'
-import { useElementWidth } from './use-element-width'
+import { useElementSize } from './use-element-size'
 import { useTweened } from './use-tweened'
 import { calendarYear, chartRanges, yearEvents, yearFacts, type RangeKey } from './year-facts'
 
-const HEIGHT = 300
 /** Pixels of sideways trackpad scrolling that move the chart by one year. */
 const WHEEL_STEP = 24
 const keySteps: Record<string, number> = {
@@ -58,6 +58,17 @@ interface ScrubChartProps {
   /** The legend entry for the safety cushion; leave out when there's none. */
   cushionLabel?: string
   thisYear: number
+  /** The chart's height, as CSS: it can follow the screen. */
+  height: string
+  /** Controls shown beside the readout. */
+  actions?: ReactNode
+  /** Each year's total before the latest edits, drawn as a faint line to compare with. */
+  ghost?: Ghost
+}
+
+export interface Ghost {
+  ages: number[]
+  totals: number[]
 }
 
 /**
@@ -72,6 +83,9 @@ export function ScrubChart({
   today,
   cushionLabel,
   thisYear,
+  height,
+  actions,
+  ghost,
 }: ScrubChartProps) {
   const ranges = useMemo(() => chartRanges(plan), [plan])
   const [rangeKey, setRangeKey] = useState<RangeKey>('all')
@@ -80,24 +94,24 @@ export function ScrubChart({
   const showCushion = cushionLabel !== undefined
 
   const target = useMemo(() => {
-    const result = targetFrame(points, { fromAge, toAge }, showCushion)
+    const result = targetFrame(points, { fromAge, toAge }, showCushion, ghost)
     // Only groups you have money in get a band, so an empty one never takes a color.
     const keys = taxGroups
       .map((g) => g.key)
       .filter((key) => result.frame.byTax[key].some((cents) => cents !== 0))
     return { ...result, keys }
-  }, [points, fromAge, toAge, showCushion])
+  }, [points, fromAge, toAge, showCushion, ghost])
   const frame = useTweened(target.frame, mixFrames)
 
   const [selected, setSelected] = useState<number | null>(null)
   const age = selected !== null && selected >= fromAge && selected <= toAge ? selected : null
-  const [measure, width] = useElementWidth()
+  const [measure, { width, height: plotHeight }] = useElementSize()
   const sliderRef = useRef<HTMLDivElement>(null)
   const id = useId().replace(/[^\w-]/g, '')
 
   const geometry = useMemo(() => {
-    if (width === 0) return null
-    const plot = plotArea(width, HEIGHT)
+    if (width === 0 || plotHeight === 0) return null
+    const plot = plotArea(width, plotHeight)
     const scale = scales(frame.view, plot)
     const xs = frame.ages.map(scale.x)
     const bands = stackBands(frame.byTax, target.keys).map((band) => ({
@@ -106,8 +120,9 @@ export function ScrubChart({
       top: linePath(xs, band.upper.map(scale.y)),
     }))
     const cushion = linePath(xs, frame.floor.map(scale.y))
-    return { plot, scale, bands, cushion, total: totals(frame.byTax) }
-  }, [frame, width, target.keys])
+    const before = ghost ? linePath(ghost.ages.map(scale.x), ghost.totals.map(scale.y)) : null
+    return { plot, scale, bands, cushion, before, total: totals(frame.byTax) }
+  }, [frame, width, plotHeight, target.keys, ghost])
 
   // Sideways trackpad scrolling moves through the years. It's handled here,
   // not in React, because only a non-passive listener can stop the browser
@@ -179,38 +194,49 @@ export function ScrubChart({
   const { peak, endingCents } = projection.summary
   const point = age === null ? undefined : points[index]
   const row = age === null ? undefined : projection.rows[index]
+  const ghostIndex = age === null || !ghost ? -1 : ghost.ages.indexOf(age)
+  const beforeCents = ghostIndex === -1 ? null : ghost?.totals[ghostIndex]
 
   return (
     <figure className="grid min-w-0 gap-4">
-      <div className="grid gap-1">
-        <p className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">
-            {age === null ? 'Today' : `Age ${age} · ${year}`}
-          </span>
-          {age !== null && (
-            <span className="rounded-full border px-2 text-xs">
-              {age < plan.retirementAge ? 'Working' : 'Retired'}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <p className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {age === null ? 'Today' : `Age ${age} · ${year}`}
             </span>
-          )}
-          {age !== null &&
-            yearEvents(age, plan, projection.summary).map((event) => (
-              <span
-                key={event.text}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 text-xs ${event.warning ? 'border-destructive/50 text-destructive' : ''}`}
-              >
-                {event.warning && <TriangleAlertIcon className="size-3" aria-hidden />}
-                {event.text}
+            {age !== null && (
+              <span className="rounded-full border px-2 text-xs">
+                {age < plan.retirementAge ? 'Working' : 'Retired'}
               </span>
-            ))}
-        </p>
-        <p className="font-heading text-4xl font-semibold tracking-tight tabular-nums">
-          {formatDollars(valueCents)}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {age === null
-            ? `Age ${plan.startAge} · peaks at ${formatCentsCompact(peak.balanceCents)} at ${peak.age} · ${formatCentsCompact(endingCents)} left at ${plan.endAge}`
-            : `${signed(valueCents - today.balanceCents)} since today · at the end of the year`}
-        </p>
+            )}
+            {age !== null &&
+              yearEvents(age, plan, projection.summary).map((event) => (
+                <span
+                  key={event.text}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 text-xs ${event.warning ? 'border-destructive/50 text-destructive' : ''}`}
+                >
+                  {event.warning && <TriangleAlertIcon className="size-3" aria-hidden />}
+                  {event.text}
+                </span>
+              ))}
+          </p>
+          <p className="font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+            {formatDollars(valueCents)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {age === null
+              ? `Age ${plan.startAge} · peaks at ${formatCentsCompact(peak.balanceCents)} at ${peak.age} · ${formatCentsCompact(endingCents)} left at ${plan.endAge}`
+              : `${signed(valueCents - today.balanceCents)} since today · at the end of the year`}
+            {beforeCents != null && beforeCents !== valueCents && (
+              <span className="text-foreground">
+                {' '}
+                · {signed(valueCents - beforeCents)} from before your edits
+              </span>
+            )}
+          </p>
+        </div>
+        {actions}
       </div>
 
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -244,6 +270,12 @@ export function ScrubChart({
             {cushionLabel}
           </span>
         )}
+        {ghost && (
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 border-t-2 border-dotted border-foreground/60" aria-hidden />
+            Before your edits
+          </span>
+        )}
       </figcaption>
 
       <div ref={measure} className="min-w-0">
@@ -269,7 +301,7 @@ export function ScrubChart({
           onFocus={onFocus}
           onBlur={() => setSelected(null)}
           className="relative cursor-crosshair touch-pan-y rounded-md overscroll-x-contain outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          style={{ height: HEIGHT }}
+          style={{ height }}
         >
           {geometry && (
             <Plot
@@ -285,6 +317,7 @@ export function ScrubChart({
               age={age}
               showCushion={showCushion}
               width={width}
+              height={plotHeight}
             />
           )}
         </div>
@@ -335,6 +368,7 @@ interface PlotProps {
     scale: ReturnType<typeof scales>
     bands: { key: TaxTreatment; area: string; top: string }[]
     cushion: string
+    before: string | null
     total: number[]
   }
   view: { fromAge: number; toAge: number; minCents: number; maxCents: number }
@@ -345,6 +379,7 @@ interface PlotProps {
   age: number | null
   showCushion: boolean
   width: number
+  height: number
 }
 
 /**
@@ -357,7 +392,7 @@ function Plot({
   id,
   plan,
   thisYear,
-  geometry: { plot, scale, bands, cushion, total },
+  geometry: { plot, scale, bands, cushion, before, total },
   view,
   ages,
   yTicks,
@@ -366,6 +401,7 @@ function Plot({
   age,
   showCushion,
   width,
+  height,
 }: PlotProps) {
   const bottom = plot.top + plot.height
   const right = plot.left + plot.width
@@ -398,6 +434,17 @@ function Plot({
           strokeDasharray="6 4"
         />
       )}
+      {before && (
+        <path
+          d={before}
+          fill="none"
+          stroke={ink.primary}
+          strokeOpacity={0.6}
+          strokeWidth={2}
+          strokeDasharray="0.5 5"
+          strokeLinecap="round"
+        />
+      )}
     </>
   )
 
@@ -407,24 +454,24 @@ function Plot({
 
   return (
     // Out of the layout flow, so a fixed pixel width never stops the page from narrowing.
-    <svg width={width} height={HEIGHT} className="absolute inset-0 block" aria-hidden>
+    <svg width={width} height={height} className="absolute inset-0 block" aria-hidden>
       <defs>
         <clipPath id={`${id}-plot`}>
           <rect x={plot.left} y={plot.top - 4} width={plot.width} height={plot.height + 8} />
         </clipPath>
         <clipPath id={`${id}-columns`}>
-          <rect x={plot.left - 8} y={0} width={plot.width + 16} height={HEIGHT} />
+          <rect x={plot.left - 8} y={0} width={plot.width + 16} height={height} />
         </clipPath>
         <clipPath id={`${id}-before`}>
           <rect
             x={plot.left - 4}
             y={0}
             width={Math.max(0, cursorX - plot.left + 4)}
-            height={HEIGHT}
+            height={height}
           />
         </clipPath>
         <clipPath id={`${id}-after`}>
-          <rect x={cursorX} y={0} width={Math.max(0, right - cursorX + 4)} height={HEIGHT} />
+          <rect x={cursorX} y={0} width={Math.max(0, right - cursorX + 4)} height={height} />
         </clipPath>
       </defs>
 
