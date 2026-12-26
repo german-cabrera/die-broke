@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them, in today's dollars or future dollars. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them, in today's dollars or future dollars. A working copy (Working, at the top right, or `#working`) is where screen changes are tried next to the current ones before replacing them; it has a chart you can move along year by year. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -51,7 +51,8 @@ The app runs locally first: everything runs in the browser and data stays on you
 src/
   engine/      projection math: pure TypeScript, no React or storage imports
   data/        all storage code; screens use only the hooks exported here
-  features/    screens, one folder per area (plan, experiences)
+  features/    screens, one folder per area (plan, experiences); working/ holds changes
+               being tried before they replace the current screens
   components/  shared UI; components/ui holds the shadcn/ui components
   lib/         small helpers: money, percents, form field parsing
 ```
