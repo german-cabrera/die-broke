@@ -17,7 +17,13 @@ import {
   type Profile,
   type Spending,
 } from '@/data'
-import { ageField, dollarsField, optionalDollarsField, percentField } from '@/lib/form-fields'
+import {
+  ageField,
+  dollarsField,
+  optionalDollarsField,
+  optionalPercentField,
+  percentField,
+} from '@/lib/form-fields'
 import { centsToInput } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -58,6 +64,9 @@ function parseEndAge(
 
 // About you
 
+/** About the long-run US average since 1926. */
+export const DEFAULT_INFLATION_RATE = 0.03
+
 /** retirementAge is the saved one, if any: the plan can't end before it. */
 export function profileFormSchema(retirementAge: number | null) {
   return z
@@ -67,11 +76,13 @@ export function profileFormSchema(retirementAge: number | null) {
       floor: dollarsField,
       target: dollarsField,
       taxRate: percentField(0, 99),
+      inflation: percentField(0, 20),
     })
-    .transform(({ floor, target, ...rest }) => ({
+    .transform(({ floor, target, inflation, ...rest }) => ({
       ...rest,
       floorCents: floor,
       targetEndingCents: target,
+      inflationRate: inflation,
     }))
     .pipe(aboutYouInputSchema)
     .superRefine((profile, ctx) => {
@@ -93,13 +104,23 @@ export function profileFormSchema(retirementAge: number | null) {
 export type ProfileFormValues = z.input<ReturnType<typeof profileFormSchema>>
 
 export function profileFormValues(profile: Profile | null): ProfileFormValues {
-  if (!profile) return { birthDate: '', endAge: '95', floor: '0', target: '0', taxRate: '' }
+  if (!profile) {
+    return {
+      birthDate: '',
+      endAge: '95',
+      floor: '0',
+      target: '0',
+      taxRate: '',
+      inflation: fractionToInput(DEFAULT_INFLATION_RATE),
+    }
+  }
   return {
     birthDate: profile.birthDate,
     endAge: String(profile.endAge),
     floor: centsToInput(profile.floorCents),
     target: centsToInput(profile.targetEndingCents),
     taxRate: fractionToInput(profile.taxRate),
+    inflation: fractionToInput(profile.inflationRate),
   }
 }
 
@@ -192,16 +213,23 @@ export function incomeFormSchema(planEndAge: number | null) {
         startAge: z.string(),
         untilRetirement: z.boolean(),
         endAge: z.string(),
+        raise: z.string(),
       })
       // Every field is checked here, in one pass, so all problems show at once.
       .transform((form, ctx): z.input<typeof incomeInputSchema> => {
         const yearlyCents = parseField(dollarsField, form.yearly, 'yearly', ctx)
         const startAge = parseField(ageField, form.startAge, 'startAge', ctx)
         const endAge = parseEndAge(form, ctx)
-        if (yearlyCents === undefined || startAge === undefined || endAge === undefined) {
+        const raiseRate = parseField(optionalPercentField(-50, 50), form.raise, 'raise', ctx)
+        if (
+          yearlyCents === undefined ||
+          startAge === undefined ||
+          endAge === undefined ||
+          raiseRate === undefined
+        ) {
           return z.NEVER
         }
-        return { name: form.name, yearlyCents, startAge, endAge }
+        return { name: form.name, yearlyCents, startAge, endAge, raiseRate }
       })
       .pipe(incomeInputSchema)
       .refine(inPlan.check, inPlan.params)
@@ -222,6 +250,7 @@ export function incomeFormValues(
       startAge: ages ? String(ages.current) : '',
       untilRetirement: true,
       endAge: '',
+      raise: '',
     }
   }
   return {
@@ -230,6 +259,7 @@ export function incomeFormValues(
     startAge: String(income.startAge),
     untilRetirement: income.endAge === null,
     endAge: income.endAge === null ? '' : String(income.endAge),
+    raise: income.raiseRate === null ? '' : fractionToInput(income.raiseRate),
   }
 }
 

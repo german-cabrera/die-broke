@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import { Dexie } from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { runProjection } from '@/engine'
+
 // Each test builds an old database, then imports a fresh copy of ./db,
 // whose open() upgrades it in place.
 beforeEach(async () => {
@@ -34,7 +36,7 @@ it('upgrades a version 1 database to the current version without losing experien
   const { db } = await import('./db')
   await db.open()
 
-  expect(db.verno).toBe(4)
+  expect(db.verno).toBe(5)
   expect(await db.experiences.toArray()).toEqual([experience])
   expect(await db.accounts.count()).toBe(0)
   expect(await db.contributions.count()).toBe(0)
@@ -122,6 +124,93 @@ describe('upgrading a version 3 plan', () => {
 
     expect(await db.profiles.get('p')).toMatchObject({ retirementAge: 65 })
     expect(await db.incomes.get('pension')).toMatchObject({ endAge: 90 })
+  })
+})
+
+describe('upgrading a version 4 plan', () => {
+  const profile = {
+    ...stamps,
+    id: 'p',
+    birthDate: '1991-06-15',
+    endAge: 90,
+    retirementAge: 60,
+    retirementSpendingCents: null,
+    floorCents: 0,
+    targetEndingCents: 0,
+    taxRate: 0.22,
+  }
+  const account = { ...stamps, name: 'Account', balanceCents: 10_000_000 }
+  const accounts = [
+    { ...account, id: 'stocks', type: 'taxable', expectedReturn: 0.05 },
+    { ...account, id: 'checking', type: 'cash', expectedReturn: 0 },
+    { ...account, id: 'k401', type: '401k', expectedReturn: 0.0725 },
+  ]
+  const incomes = [
+    { ...stamps, id: 'salary', name: 'Salary', yearlyCents: 9_000_000, startAge: 30, endAge: null },
+  ]
+
+  async function openV4Plan() {
+    const v4 = new Dexie('die-broke')
+    v4.version(1).stores({ experiences: 'id, userId' })
+    v4.version(2).stores({
+      profiles: 'id, userId',
+      accounts: 'id, userId',
+      incomes: 'id, userId',
+      spending: 'id, userId',
+    })
+    v4.version(3).stores({ contributions: 'id, userId, accountId, incomeId' })
+    v4.version(4).stores({})
+    await v4.table('profiles').add(profile)
+    await v4.table('accounts').bulkAdd(accounts)
+    await v4.table('incomes').bulkAdd(incomes)
+    v4.close()
+
+    const { db } = await import('./db')
+    await db.open()
+    return db
+  }
+
+  it('adds 3% inflation, restates returns before it, and leaves raises blank', async () => {
+    const db = await openV4Plan()
+
+    expect(await db.profiles.get('p')).toMatchObject({ inflationRate: 0.03 })
+    expect(
+      Object.fromEntries((await db.accounts.toArray()).map((a) => [a.id, a.expectedReturn])),
+    ).toEqual({ stocks: 0.0815, checking: 0.03, k401: 0.104675 })
+    expect(await db.incomes.get('salary')).toMatchObject({ raiseRate: null })
+  })
+
+  it('keeps the projection the same', async () => {
+    await openV4Plan()
+    const { buildPlan, loadPlanRecords } = await import('./plan')
+    const today = new Date('2026-12-26')
+    // What version 4 projected: returns after inflation, as given.
+    const before = buildPlan(
+      {
+        profile: { ...profile, inflationRate: 0 },
+        accounts: accounts.map((a) => ({ ...a, type: a.type as 'cash' | 'taxable' | '401k' })),
+        incomes: incomes.map((income) => ({ ...income, raiseRate: null })),
+        contributions: [],
+        spending: [],
+        experiences: [],
+      },
+      today,
+    )
+    const after = buildPlan(await loadPlanRecords(), today)
+    if (!before || !after) throw new Error('Expected both plans')
+
+    const endCents = (plan: typeof before) => runProjection(plan).rows.map((row) => row.endCents)
+    expect(endCents(after)).toEqual(endCents(before))
+  })
+})
+
+describe('returnBeforeInflation', () => {
+  it('restates a return after 3% inflation as the same return before it', async () => {
+    const { returnBeforeInflation } = await import('./db')
+
+    expect(returnBeforeInflation(0.05)).toBe(0.0815)
+    expect(returnBeforeInflation(0)).toBe(0.03)
+    expect(returnBeforeInflation(-0.03)).toBe(-0.0009)
   })
 })
 

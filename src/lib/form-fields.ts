@@ -39,6 +39,21 @@ export function percentField(min: number, max: number) {
   })
 }
 
+/** Like percentField, but blank means no percent (null). */
+export function optionalPercentField(min: number, max: number) {
+  const percent = percentField(min, max)
+  return z.string().transform((text, ctx) => {
+    if (text.trim() === '') return null
+    const result = percent.safeParse(text)
+    if (!result.success) {
+      for (const issue of result.error.issues)
+        ctx.addIssue({ code: 'custom', message: issue.message })
+      return z.NEVER
+    }
+    return result.data
+  })
+}
+
 function parseAge(text: string): number | null {
   const cleaned = text.trim()
   if (!/^\d{1,3}$/.test(cleaned)) return null

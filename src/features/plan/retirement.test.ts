@@ -24,6 +24,7 @@ const income = (id: string, endAge: number | null): Income => ({
   yearlyCents: 1,
   startAge: 35,
   endAge,
+  raiseRate: null,
 })
 
 describe('stopsAtRetirement', () => {

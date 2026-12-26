@@ -52,6 +52,8 @@ const aboutYouFields = {
   targetEndingCents: cents,
   /** Flat effective tax rate on income, as a fraction: 0.22 means 22%. */
   taxRate: z.number().min(0).max(0.99),
+  /** Yearly inflation, as a fraction: 0.03 means 3%. */
+  inflationRate: z.number().min(0).max(0.2),
 }
 const retirementFields = {
   /**
@@ -86,7 +88,7 @@ const accountFields = {
   name,
   type: z.enum(accountTypes),
   balanceCents: cents,
-  /** Expected yearly return after inflation, as a fraction: 0.05 means 5%. */
+  /** Expected yearly return before inflation, as a fraction: 0.1 means 10%. */
   expectedReturn: z.number().min(-0.5).max(0.5),
 }
 export const accountInputSchema = z.object(accountFields)
@@ -96,7 +98,14 @@ export type Account = z.infer<typeof accountSchema>
 
 // Income, before tax, every year from startAge through endAge. A null
 // endAge means until you retire.
-const incomeFields = { name, yearlyCents: cents, ...untilRetirementRange }
+const incomeFields = {
+  name,
+  /** In today's dollars, for its first year. */
+  yearlyCents: cents,
+  ...untilRetirementRange,
+  /** The yearly raise before inflation, as a fraction; null keeps up with inflation. */
+  raiseRate: z.number().min(-0.5).max(0.5).nullable(),
+}
 export const incomeInputSchema = z
   .object(incomeFields)
   .refine(agesInOrder.check, agesInOrder.message)

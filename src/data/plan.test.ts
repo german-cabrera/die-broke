@@ -24,6 +24,7 @@ const profile: Profile = {
   floorCents: 1_000_000,
   targetEndingCents: 0,
   taxRate: 0.22,
+  inflationRate: 0.03,
 }
 
 const records: PlanRecords = {
@@ -59,8 +60,24 @@ const records: PlanRecords = {
     },
   ],
   incomes: [
-    { ...stamps, id: 'i1', name: 'Salary', yearlyCents: 9_000_000, startAge: 35, endAge: null },
-    { ...stamps, id: 'i2', name: 'Pension', yearlyCents: 2_000_000, startAge: 65, endAge: 95 },
+    {
+      ...stamps,
+      id: 'i1',
+      name: 'Salary',
+      yearlyCents: 9_000_000,
+      startAge: 35,
+      endAge: null,
+      raiseRate: 0.04,
+    },
+    {
+      ...stamps,
+      id: 'i2',
+      name: 'Pension',
+      yearlyCents: 2_000_000,
+      startAge: 65,
+      endAge: 95,
+      raiseRate: null,
+    },
   ],
   spending: [
     {
@@ -104,7 +121,7 @@ describe('buildPlan', () => {
       floorCents: 1_000_000,
       targetEndingCents: 0,
       taxRate: 0.22,
-      inflationRate: 0,
+      inflationRate: 0.03,
       accounts: [{ id: 'a1', type: '401k', balanceCents: 20_000_000, expectedReturn: 0.05 }],
       contributions: [
         {
@@ -125,7 +142,7 @@ describe('buildPlan', () => {
         },
       ],
       incomes: [
-        { id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: null, raiseRate: null },
+        { id: 'i1', yearlyCents: 9_000_000, startAge: 35, endAge: null, raiseRate: 0.04 },
         { id: 'i2', yearlyCents: 2_000_000, startAge: 65, endAge: 95, raiseRate: null },
       ],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
@@ -154,6 +171,7 @@ describe('loadPlanRecords', () => {
       floorCents: 0,
       targetEndingCents: 0,
       taxRate: 0.2,
+      inflationRate: 0.03,
     })
     await saveAccount({ name: 'Cash', type: 'cash', balanceCents: 500_000, expectedReturn: 0 })
     await saveExperience({ title: 'Japan', costCents: 600_000, targetAge: 36 })

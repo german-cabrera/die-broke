@@ -70,8 +70,8 @@ export function AccountForm({ account, onDone }: AccountFormProps) {
           id={`${id}-expectedReturn`}
           label="Expected return (% a year)"
           inputMode="decimal"
-          placeholder="5"
-          hint="After inflation: for example 5% for mostly stocks, 0% for cash."
+          placeholder="10"
+          hint="Before inflation, the way returns are quoted: about 10% for stock index funds, close to 0% for checking."
           error={errors.expectedReturn?.message}
           {...register('expectedReturn')}
         />

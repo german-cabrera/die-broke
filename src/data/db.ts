@@ -105,3 +105,39 @@ export function retirementAgeFrom(
   )
   return ended.length > 0 ? Math.max(...ended) + 1 : Math.min(65, planEndAge)
 }
+
+// Version 5: returns are entered before inflation, the way they're quoted,
+// and the plan has an inflation rate. Plans get 3% inflation, and each saved
+// return, which was after inflation, becomes the same return before it, so
+// projections don't change. Incomes get a blank raise, which keeps up with
+// inflation as incomes did before. No indexes change.
+export const UPGRADE_INFLATION_RATE = 0.03
+db.version(5)
+  .stores({})
+  .upgrade(async (tx) => {
+    await tx
+      .table<{ inflationRate?: number }, string>('profiles')
+      .toCollection()
+      .modify({ inflationRate: UPGRADE_INFLATION_RATE })
+    await tx
+      .table<{ expectedReturn: number }, string>('accounts')
+      .toCollection()
+      .modify((account) => {
+        account.expectedReturn = returnBeforeInflation(account.expectedReturn)
+      })
+    await tx
+      .table<{ raiseRate?: number | null }, string>('incomes')
+      .toCollection()
+      .modify({ raiseRate: null })
+  })
+
+/**
+ * The return before inflation that the version 5 upgrade gives a saved
+ * return after inflation: 5% becomes 8.15% at 3% inflation. Rounded to
+ * clear floating-point noise; 8 decimals keeps every return typed as a
+ * percent with up to 2 decimals exact.
+ */
+export function returnBeforeInflation(returnAfterInflation: number): number {
+  const before = (1 + returnAfterInflation) * (1 + UPGRADE_INFLATION_RATE) - 1
+  return Math.round(before * 1e8) / 1e8
+}

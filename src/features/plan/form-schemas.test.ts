@@ -37,6 +37,7 @@ describe('about you form', () => {
     floor: '50,000',
     target: '0',
     taxRate: '22.5',
+    inflation: '3',
   }
   const schema = profileFormSchema(null)
 
@@ -47,6 +48,7 @@ describe('about you form', () => {
       floorCents: 5_000_000,
       targetEndingCents: 0,
       taxRate: 0.225,
+      inflationRate: 0.03,
     })
   })
 
@@ -62,6 +64,15 @@ describe('about you form', () => {
   it('requires the plan to end after your current age', () => {
     expect(errorOn(schema.safeParse({ ...typed, endAge: '20' }), 'endAge')).toMatch(
       /^Must be over \d+, your age$/,
+    )
+  })
+
+  it('keeps inflation from 0 to 20%', () => {
+    expect(errorOn(schema.safeParse({ ...typed, inflation: '25' }), 'inflation')).toBe(
+      'Enter a percent from 0 to 20',
+    )
+    expect(errorOn(schema.safeParse({ ...typed, inflation: '' }), 'inflation')).toBe(
+      'Enter a percent from 0 to 20',
     )
   })
 
@@ -81,6 +92,7 @@ describe('about you form', () => {
       floor: '0',
       target: '0',
       taxRate: '',
+      inflation: '3',
     })
     const saved = { ...schema.parse(typed), retirementAge: 60, retirementSpendingCents: null }
     expect(profileFormValues({ ...stamps, ...saved })).toEqual({ ...typed, floor: '50000' })
@@ -129,6 +141,7 @@ describe('retirement form', () => {
       floorCents: 0,
       targetEndingCents: 0,
       taxRate: 0.22,
+      inflationRate: 0.03,
       retirementAge: 60,
       retirementSpendingCents: 6_000_000,
     }
@@ -192,6 +205,7 @@ describe('income and spending forms', () => {
     startAge: '35',
     untilRetirement: false,
     endAge: '55',
+    raise: '',
   }
 
   it('turns what was typed into a stored income', () => {
@@ -200,6 +214,17 @@ describe('income and spending forms', () => {
       yearlyCents: 9_000_000,
       startAge: 35,
       endAge: 55,
+      raiseRate: null,
+    })
+  })
+
+  it('stores a raise, or null when blank to keep up with inflation', () => {
+    expect(incomeFormSchema(95).parse({ ...income, raise: '4.5' })).toMatchObject({
+      raiseRate: 0.045,
+    })
+    expect(incomeFormSchema(95).parse({ ...income, raise: '0' })).toMatchObject({ raiseRate: 0 })
+    expect(incomeFormSchema(95).parse({ ...income, raise: ' ' })).toMatchObject({
+      raiseRate: null,
     })
   })
 
@@ -226,11 +251,13 @@ describe('income and spending forms', () => {
       yearly: 'lots',
       startAge: 'soon',
       endAge: '200',
+      raise: '60',
     })
 
     expect(errorOn(result, 'yearly')).toBe('Enter an amount like 4500 or 1,250.50')
     expect(errorOn(result, 'startAge')).toBe('Enter a whole age from 0 to 120')
     expect(errorOn(result, 'endAge')).toBe('Enter a whole age from 0 to 120')
+    expect(errorOn(result, 'raise')).toBe('Enter a percent from -50 to 50')
   })
 
   it('starts new income this year, stopping at retirement, and round-trips saved income', () => {
@@ -240,15 +267,20 @@ describe('income and spending forms', () => {
       startAge: '35',
       untilRetirement: true,
       endAge: '',
+      raise: '',
     })
     const salary = { ...stamps, id: 'i', name: 'Salary', yearlyCents: 9_000_000, startAge: 35 }
-    for (const endAge of [null, 55]) {
-      const saved = { ...salary, endAge }
+    for (const [endAge, raiseRate] of [
+      [null, null],
+      [55, 0.045],
+    ] as const) {
+      const saved = { ...salary, endAge, raiseRate }
       expect(incomeFormSchema(95).parse(incomeFormValues(saved, null))).toEqual({
         name: 'Salary',
         yearlyCents: 9_000_000,
         startAge: 35,
         endAge,
+        raiseRate,
       })
     }
   })
@@ -394,6 +426,7 @@ describe('savings form', () => {
     yearlyCents: 9_000_000,
     startAge: 35,
     endAge: 55,
+    raiseRate: null,
   }
 
   it('starts new savings as a share of your first income into your 401k', () => {
