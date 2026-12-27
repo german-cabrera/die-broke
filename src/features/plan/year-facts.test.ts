@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProjectionSummary, YearRow } from '@/engine'
+import type { ProjectionSummary } from '@/engine'
 
-import { calendarYear, chartRanges, yearEvents, yearFacts } from './year-facts'
+import { calendarYear, chartRanges, yearEvents } from './year-facts'
 
 describe('chartRanges', () => {
   it('offers the next ten years, working years, retirement and a lifetime', () => {
@@ -29,51 +29,6 @@ describe('calendarYear', () => {
   it('counts from this year', () => {
     expect(calendarYear(27, 27, 2026)).toBe(2026)
     expect(calendarYear(45, 27, 2026)).toBe(2044)
-  })
-})
-
-const row = (overrides: Partial<YearRow>): YearRow => ({
-  age: 40,
-  startCents: 0,
-  incomeCents: 0,
-  preTaxContributionsCents: 0,
-  postTaxContributionsCents: 0,
-  employerContributionsCents: 0,
-  taxesCents: 0,
-  incomeTaxCents: 0,
-  livingCents: 0,
-  spendingCents: 0,
-  experiencesCents: 0,
-  extraSpendingCents: 0,
-  leftoverCents: 0,
-  withdrawalsCents: 0,
-  growthCents: 0,
-  endCents: 0,
-  accountEndCents: {},
-  endByTaxCents: { taxable: 0, preTax: 0, roth: 0 },
-  ...overrides,
-})
-
-describe('yearFacts', () => {
-  it('lists what came in and went out, counting the employer match as saved', () => {
-    const facts = yearFacts(
-      row({
-        incomeCents: 140_000_00,
-        preTaxContributionsCents: 11_200_00,
-        postTaxContributionsCents: 6_000_00,
-        employerContributionsCents: 11_200_00,
-        taxesCents: 38_640_00,
-        livingCents: 84_160_00,
-        growthCents: -500_00,
-      }),
-    )
-    expect(facts).toEqual([
-      { label: 'Income', cents: 140_000_00 },
-      { label: 'Taxes', cents: 38_640_00 },
-      { label: 'Lived on', cents: 84_160_00 },
-      { label: 'Saved', cents: 28_400_00 },
-      { label: 'Growth', cents: -500_00 },
-    ])
   })
 })
 

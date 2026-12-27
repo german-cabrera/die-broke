@@ -4,7 +4,6 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ExperiencesPage } from '@/features/experiences/experiences-page'
 import { PlanPage } from '@/features/plan/plan-page'
-import { WorkingPlanPage } from '@/features/working/working-plan-page'
 import { useLocationHash } from '@/lib/use-location-hash'
 
 function App() {
@@ -28,7 +27,7 @@ function App() {
       {working && (
         <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
           Working copy: changes being tried before they replace Current. It uses the same saved
-          plan, so an edit here shows up there too.
+          plan, so an edit here shows up there too. Right now it matches Current.
         </p>
       )}
       <ErrorBoundary>
@@ -37,7 +36,9 @@ function App() {
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="experiences">Experiences</TabsTrigger>
           </TabsList>
-          <TabsContent value="plan">{working ? <WorkingPlanPage /> : <PlanPage />}</TabsContent>
+          <TabsContent value="plan">
+            <PlanPage />
+          </TabsContent>
           <TabsContent value="experiences">
             {/* Forms read best in a column, not across the whole screen. */}
             <div className="max-w-2xl">

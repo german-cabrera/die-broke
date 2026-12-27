@@ -12,13 +12,13 @@ import {
 } from 'react'
 
 import { RadioSwitch } from '@/components/radio-switch'
-import type { Plan, Projection, TaxTreatment } from '@/engine'
+import { inflationFactor, type Plan, type Projection, type TaxTreatment } from '@/engine'
 import { formatCentsCompact, formatDollars } from '@/lib/money'
+import { fractionToInput } from '@/lib/percent'
 import { useElementSize } from '@/lib/use-element-size'
 import { useTweened } from '@/lib/use-tweened'
 
 import type { ChartPoint } from './chart-data'
-
 import {
   ageTicks,
   areaPath,
@@ -31,8 +31,13 @@ import {
   totals,
 } from './chart-geometry'
 import { taxGroups } from './tax-groups'
-import { calendarYear, chartRanges, yearEvents, yearFacts, type RangeKey } from './year-facts'
+import { calendarYear, chartRanges, yearEvents, type RangeKey } from './year-facts'
 
+import { YearCard } from './year-card'
+
+/** The narrowest plot that has room for the year card beside the cursor. */
+const CARD_BESIDE_MIN_WIDTH = 640
+const CARD_WIDTH = 288
 /** Pixels of sideways trackpad scrolling that move the chart by one year. */
 const WHEEL_STEP = 24
 const keySteps: Record<string, number> = {
@@ -65,6 +70,8 @@ interface ScrubChartProps {
   actions?: ReactNode
   /** Each year's total before the latest edits, drawn as a faint line to compare with. */
   ghost?: Ghost
+  /** The balance that's just enough, from the start of retirement down to your target. */
+  enough?: { path: { age: number; cents: number }[]; label: string }
 }
 
 export interface Ghost {
@@ -74,8 +81,10 @@ export interface Ghost {
 
 /**
  * Your balance year by year, with a readout that follows the year you point
- * at, drag to, swipe to or reach with the arrow keys. Changes to the plan,
- * the dollars or the range animate from one picture to the next.
+ * at, drag to, swipe to or reach with the arrow keys, and a card that
+ * shows how that year's balance moved. A line shows the balance that's
+ * just enough to retire on. Changes to the plan or the range animate from
+ * one picture to the next.
  */
 export function ScrubChart({
   plan,
@@ -87,6 +96,7 @@ export function ScrubChart({
   height,
   actions,
   ghost,
+  enough,
 }: ScrubChartProps) {
   const ranges = useMemo(() => chartRanges(plan), [plan])
   const [rangeKey, setRangeKey] = useState<RangeKey>('all')
@@ -95,18 +105,24 @@ export function ScrubChart({
   const showCushion = cushionLabel !== undefined
 
   const target = useMemo(() => {
-    const result = targetFrame(points, { fromAge, toAge }, showCushion, ghost)
+    // The view fits the line from before your edits and the enough line too.
+    const fit = {
+      ages: [...(ghost?.ages ?? []), ...(enough?.path.map((p) => p.age) ?? [])],
+      totals: [...(ghost?.totals ?? []), ...(enough?.path.map((p) => p.cents) ?? [])],
+    }
+    const result = targetFrame(points, { fromAge, toAge }, showCushion, fit)
     // Only groups you have money in get a band, so an empty one never takes a color.
     const keys = taxGroups
       .map((g) => g.key)
       .filter((key) => result.frame.byTax[key].some((cents) => cents !== 0))
     return { ...result, keys }
-  }, [points, fromAge, toAge, showCushion, ghost])
+  }, [points, fromAge, toAge, showCushion, ghost, enough])
   const frame = useTweened(target.frame, mixFrames)
 
   const [selected, setSelected] = useState<number | null>(null)
   const age = selected !== null && selected >= fromAge && selected <= toAge ? selected : null
   const [measure, { width, height: plotHeight }] = useElementSize()
+  const [measureCard, { height: cardHeight }] = useElementSize()
   const sliderRef = useRef<HTMLDivElement>(null)
   const id = useId().replace(/[^\w-]/g, '')
 
@@ -122,8 +138,14 @@ export function ScrubChart({
     }))
     const cushion = linePath(xs, frame.floor.map(scale.y))
     const before = ghost ? linePath(ghost.ages.map(scale.x), ghost.totals.map(scale.y)) : null
-    return { plot, scale, bands, cushion, before, total: totals(frame.byTax) }
-  }, [frame, width, plotHeight, target.keys, ghost])
+    const enoughLine = enough
+      ? linePath(
+          enough.path.map((p) => scale.x(p.age)),
+          enough.path.map((p) => scale.y(p.cents)),
+        )
+      : null
+    return { plot, scale, bands, cushion, before, enoughLine, total: totals(frame.byTax) }
+  }, [frame, width, plotHeight, target.keys, ghost, enough])
 
   // Sideways trackpad scrolling moves through the years. It's handled here,
   // not in React, because only a non-passive listener can stop the browser
@@ -197,6 +219,23 @@ export function ScrubChart({
   const row = age === null ? undefined : projection.rows[index]
   const ghostIndex = age === null || !ghost ? -1 : ghost.ages.indexOf(age)
   const beforeCents = ghostIndex === -1 ? null : ghost?.totals[ghostIndex]
+  const enoughCents = age === null ? undefined : enough?.path.find((p) => p.age === age)?.cents
+  // Beside the cursor when there's room, on the side with more of it, and
+  // just below the year picked, or above it when it's low, so the card stays
+  // where you're looking without hiding it. Below the chart when there's no room.
+  const cardBeside = width >= CARD_BESIDE_MIN_WIDTH
+  const cardStyle = (() => {
+    if (age === null || !geometry) return undefined
+    const { plot, scale } = geometry
+    const x = scale.x(age)
+    const y = scale.y(geometry.total[index] ?? 0)
+    const left = x + 16 + CARD_WIDTH <= width ? x + 16 : Math.max(x - 16 - CARD_WIDTH, 0)
+    const top =
+      y < plot.top + plot.height / 2
+        ? Math.min(y + 24, plot.top + plot.height - cardHeight - 8)
+        : Math.max(y - 24 - cardHeight, plot.top + 8)
+    return { left, top, width: CARD_WIDTH }
+  })()
 
   return (
     <figure className="grid min-w-0 gap-4">
@@ -229,6 +268,9 @@ export function ScrubChart({
             {age === null
               ? `Age ${plan.startAge} · peaks at ${formatCentsCompact(peak.balanceCents)} at ${peak.age} · ${formatCentsCompact(endingCents)} left at ${plan.endAge}`
               : `${signed(valueCents - today.balanceCents)} since today · at the end of the year`}
+            {enoughCents !== undefined && (
+              <span> · {formatCentsCompact(enoughCents)} would be enough</span>
+            )}
             {beforeCents != null && beforeCents !== valueCents && (
               <span className="text-foreground">
                 {' '}
@@ -236,6 +278,16 @@ export function ScrubChart({
               </span>
             )}
           </p>
+          {age !== null && (
+            // What that balance buys, in today's dollars: a year-end balance belongs to the next age.
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground tabular-nums">
+                {formatDollars(Math.round(valueCents / inflationFactor(age + 1, plan)))}
+              </span>{' '}
+              in today's dollars, what it would buy now, at {fractionToInput(plan.inflationRate)}%
+              inflation
+            </p>
+          )}
         </div>
         {actions}
       </div>
@@ -260,6 +312,12 @@ export function ScrubChart({
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-foreground" aria-hidden />
             Experience
+          </span>
+        )}
+        {enough && (
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 border-t-2 border-foreground" aria-hidden />
+            {enough.label}
           </span>
         )}
         {cushionLabel && (
@@ -317,33 +375,32 @@ export function ScrubChart({
               peak={peak}
               age={age}
               showCushion={showCushion}
+              enoughLabel={enough?.path[0]}
               width={width}
               height={plotHeight}
+            />
+          )}
+          {row && cardBeside && cardStyle && (
+            <YearCard
+              ref={measureCard}
+              row={row}
+              experiences={point?.experiences ?? []}
+              className="pointer-events-none absolute transition-[left,top] duration-150 ease-out motion-reduce:transition-none"
+              style={cardStyle}
             />
           )}
         </div>
       </div>
 
       <div className="grid gap-3">
-        <p className="flex min-h-10 flex-wrap content-start gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-          {row
-            ? [
-                ...yearFacts(row).map((fact) => ({ key: fact.label, ...fact })),
-                ...(point?.experiences ?? []).map((e) => ({
-                  key: e.id,
-                  label: e.title,
-                  cents: e.costCents,
-                })),
-              ].map((item) => (
-                <span key={item.key} className="whitespace-nowrap">
-                  {item.label}{' '}
-                  <span className="font-medium text-foreground tabular-nums">
-                    {formatCentsCompact(item.cents)}
-                  </span>
-                </span>
-              ))
-            : 'Move along the chart to see any year: point, drag, swipe sideways, or use the arrow keys.'}
-        </p>
+        {row && !cardBeside ? (
+          <YearCard row={row} experiences={point?.experiences ?? []} className="w-full" />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Move along the chart to see how any year adds up: point, drag, swipe sideways, or use
+            the arrow keys.
+          </p>
+        )}
         {ranges.length > 1 && (
           <RadioSwitch
             legend="Show"
@@ -370,6 +427,7 @@ interface PlotProps {
     bands: { key: TaxTreatment; area: string; top: string }[]
     cushion: string
     before: string | null
+    enoughLine: string | null
     total: number[]
   }
   view: { fromAge: number; toAge: number; minCents: number; maxCents: number }
@@ -379,21 +437,24 @@ interface PlotProps {
   peak: { age: number; balanceCents: number }
   age: number | null
   showCushion: boolean
+  /** Where the enough line starts, labelled with your number. */
+  enoughLabel?: { age: number; cents: number }
   width: number
   height: number
 }
 
 /**
  * The drawing. Marks follow the data-viz guidelines: bands with a 2px line
- * over a light wash, a hairline grid, a dashed cushion, 8px+ markers with a
- * 2px ring in the card color, and the peak as the one direct label. Years
- * after the one picked are dimmed, so the picked year reads as "so far".
+ * over a light wash, a hairline grid, a dashed cushion, a plain enough
+ * line, 8px+ markers with a 2px ring in the card color, and two direct
+ * labels: the peak and your number. Years after the one picked are dimmed,
+ * so the picked year reads as "so far".
  */
 function Plot({
   id,
   plan,
   thisYear,
-  geometry: { plot, scale, bands, cushion, before, total },
+  geometry: { plot, scale, bands, cushion, before, enoughLine, total },
   view,
   ages,
   yTicks,
@@ -401,6 +462,7 @@ function Plot({
   peak,
   age,
   showCushion,
+  enoughLabel,
   width,
   height,
 }: PlotProps) {
@@ -435,6 +497,16 @@ function Plot({
           strokeDasharray="6 4"
         />
       )}
+      {enoughLine && (
+        <path
+          d={enoughLine}
+          fill="none"
+          stroke={ink.primary}
+          strokeOpacity={0.85}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
+      )}
       {before && (
         <path
           d={before}
@@ -452,6 +524,16 @@ function Plot({
   const peakX = scale.x(peak.age)
   const peakShare = (peakX - plot.left) / Math.max(plot.width, 1)
   const pillX = clamp(cursorX, plot.left + 30, right - 30)
+  const numberX = enoughLabel ? scale.x(enoughLabel.age) : 0
+  const numberY = enoughLabel ? scale.y(enoughLabel.cents) : 0
+  const numberShare = (numberX - plot.left) / Math.max(plot.width, 1)
+  // Your number's label sits on the side away from your balance, so they never cross.
+  const numberAbove = enoughLabel !== undefined && enoughLabel.cents >= at(enoughLabel.age)
+  // The peak's label gives way to your number when the two points are close.
+  const peakLabelled =
+    !enoughLabel ||
+    Math.abs(peakX - numberX) > 170 ||
+    Math.abs(scale.y(at(peak.age)) - numberY) > 40
 
   return (
     // Out of the layout flow, so a fixed pixel width never stops the page from narrowing.
@@ -563,15 +645,38 @@ function Plot({
           stroke={ink.primary}
           strokeWidth={2}
         />
-        <text
-          x={peakShare < 0.15 ? peakX - 6 : peakShare > 0.85 ? peakX + 6 : peakX}
-          y={Math.max(scale.y(at(peak.age)) - 12, 12)}
-          textAnchor={peakShare < 0.15 ? 'start' : peakShare > 0.85 ? 'end' : 'middle'}
-          fill={ink.primary}
-          fontSize={12}
-        >
-          Peak {formatCentsCompact(at(peak.age))} at {peak.age}
-        </text>
+        {peakLabelled && (
+          <text
+            x={peakShare < 0.15 ? peakX - 6 : peakShare > 0.85 ? peakX + 6 : peakX}
+            y={Math.max(scale.y(at(peak.age)) - 12, 12)}
+            textAnchor={peakShare < 0.15 ? 'start' : peakShare > 0.85 ? 'end' : 'middle'}
+            fill={ink.primary}
+            fontSize={12}
+          >
+            Peak {formatCentsCompact(at(peak.age))} at {peak.age}
+          </text>
+        )}
+        {enoughLabel && (
+          <>
+            <circle
+              cx={numberX}
+              cy={numberY}
+              r={4}
+              fill="var(--card)"
+              stroke={ink.primary}
+              strokeWidth={2}
+            />
+            <text
+              x={numberShare > 0.7 ? numberX - 8 : numberX + 8}
+              y={numberAbove ? Math.max(numberY - 12, 12) : Math.min(numberY + 18, bottom - 6)}
+              textAnchor={numberShare > 0.7 ? 'end' : 'start'}
+              fill={ink.primary}
+              fontSize={12}
+            >
+              Your number {formatCentsCompact(enoughLabel.cents)}
+            </text>
+          </>
+        )}
       </g>
 
       {age !== null && (

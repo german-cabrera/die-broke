@@ -1,4 +1,4 @@
-import type { Plan, ProjectionSummary, YearRow } from '@/engine'
+import type { Plan, ProjectionSummary } from '@/engine'
 
 type Ages = Pick<Plan, 'startAge' | 'retirementAge' | 'endAge'>
 
@@ -34,27 +34,6 @@ export function chartRanges({ startAge, retirementAge, endAge }: Ages): ChartRan
 /** The calendar year you're an age, counting this year as the year you're your current age. */
 export function calendarYear(age: number, startAge: number, thisYear: number): number {
   return thisYear + age - startAge
-}
-
-export interface Fact {
-  label: string
-  cents: number
-}
-
-/** Where a year's money came from and went, leaving out what's zero. */
-export function yearFacts(row: YearRow): Fact[] {
-  const saved =
-    row.preTaxContributionsCents + row.postTaxContributionsCents + row.employerContributionsCents
-  return [
-    { label: 'Income', cents: row.incomeCents },
-    { label: 'Taxes', cents: row.taxesCents },
-    { label: 'Lived on', cents: row.livingCents },
-    { label: 'Saved', cents: saved },
-    { label: 'Withdrawn', cents: row.withdrawalsCents },
-    { label: 'Other costs', cents: row.spendingCents },
-    { label: 'Experiences', cents: row.experiencesCents },
-    { label: 'Growth', cents: row.growthCents },
-  ].filter((fact) => fact.cents !== 0)
 }
 
 export interface YearEvent {

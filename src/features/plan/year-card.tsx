@@ -1,7 +1,7 @@
 import type { CSSProperties, Ref } from 'react'
 
 import type { YearRow } from '@/engine'
-import type { ChartPoint } from '@/features/plan/chart-data'
+import type { ChartPoint } from './chart-data'
 import { formatCentsCompact } from '@/lib/money'
 
 import { yearBridge } from './year-bridge'

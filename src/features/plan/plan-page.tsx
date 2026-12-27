@@ -5,8 +5,10 @@ import { Button } from '@/components/ui/button'
 import { useExperiences, usePlan } from '@/data'
 import {
   inFutureDollars,
+  retirementNeed,
   runProjection,
-  spendableEveryYear,
+  spendableInRetirement,
+  toFutureCents,
   type Plan,
   type Projection,
 } from '@/engine'
@@ -28,36 +30,45 @@ const dollarsOptions: { value: Dollars; label: string }[] = [
   { value: 'future', label: 'Future dollars' },
 ]
 
-/** A plan's projection, in the dollars shown, and its headline numbers. */
-function usePlanView(plan: Plan | null | undefined, dollars: Dollars) {
-  const projection = useMemo(() => (plan ? runProjection(plan) : null), [plan])
-  // The spendable search runs the projection a few dozen times: only when the plan changes.
-  const spendable = useMemo(() => (plan ? spendableEveryYear(plan) : null), [plan])
+/**
+ * A plan's projection, in today's dollars and in each year's own, your
+ * number and the headline numbers. The searches run the projection about a
+ * hundred times, so only when the plan changes.
+ */
+function usePlanView(plan: Plan | null | undefined, thisYear: number) {
   return useMemo(() => {
-    if (!plan || !projection) return null
-    const shown = dollars === 'future' ? inFutureDollars(projection, plan) : projection
+    if (!plan) return null
+    const projection = runProjection(plan)
+    const shown = inFutureDollars(projection, plan)
+    const need = retirementNeed(plan)
     const todayCents = projection.rows[0].startCents
     const kpis = planKpis({
       plan,
-      projection: shown,
+      projection,
+      shown,
       todayCents,
-      spendableCents: spendable,
-      shownAt: shownAt(dollars, plan),
+      need,
+      couldSpendCents: spendableInRetirement(plan),
+      thisYear,
     })
-    return { plan, projection, shown, todayCents, kpis }
-  }, [plan, projection, spendable, dollars])
+    return { plan, projection, shown, need, todayCents, kpis }
+  }, [plan, thisYear])
 }
 
 /**
- * The plan page, laid out as a dashboard: headline
- * numbers pinned on top, the chart as the centerpiece, and the plan itself
- * in a panel that opens over it. While editing, the numbers show how far
- * each change moved them, and the chart keeps the line from before.
+ * The plan page, built around one question: do I have enough? The banner
+ * sets your number against what you're on pace for, the chart draws the
+ * balance that's just enough, and a card shows how each year adds up.
+ *
+ * Balances are in each year's own dollars, the amounts your statements will
+ * show, so your number is one you can check against them. Spending is in
+ * today's dollars, the only way to picture what it buys: it's entered that
+ * way, with what it will take then shown as you type.
  */
 export function PlanPage() {
   const plan = usePlan()
   const experiences = useExperiences()
-  const [dollars, setDollars] = useState<Dollars>('today')
+  const [tableDollars, setTableDollars] = useState<Dollars>('future')
   const [editing, setEditing] = useState(false)
   // The plan as it was when the editor last opened, to compare against.
   const [baseline, setBaseline] = useState<Plan | null>(null)
@@ -66,18 +77,36 @@ export function PlanPage() {
   // Read once, like the plan's ages, so the years don't change mid-session.
   const [thisYear] = useState(() => new Date().getFullYear())
 
-  const now = usePlanView(plan, dollars)
-  const before = usePlanView(baseline, dollars)
+  const now = usePlanView(plan, thisYear)
+  const before = usePlanView(baseline, thisYear)
 
   const points = useMemo(
     () =>
       now
         ? chartPoints(now.shown.rows, experiences ?? [], {
             floorCents: now.plan.floorCents,
-            shownAt: shownAt(dollars, now.plan),
+            shownAt: shownAt('future', now.plan),
           })
         : [],
-    [now, experiences, dollars],
+    [now, experiences],
+  )
+  const enough = useMemo(() => {
+    if (!now || now.need.cents === null || now.plan.retirementAge > now.plan.endAge)
+      return undefined
+    const retiredAlready = now.need.age === now.plan.startAge
+    const { plan } = now
+    return {
+      // A balance at the end of a year belongs to the next age.
+      path: now.need.path.map((p) => ({
+        age: p.age,
+        cents: toFutureCents(p.cents, p.age + 1, plan),
+      })),
+      label: retiredAlready ? 'Just enough' : `Just enough to retire at ${now.need.age}`,
+    }
+  }, [now])
+  const tableRows = useMemo(
+    () => (tableDollars === 'future' ? now?.shown.rows : now?.projection.rows),
+    [now, tableDollars],
   )
   const today = useMemo(
     () =>
@@ -125,9 +154,7 @@ export function PlanPage() {
   const cushionLabel =
     !now || now.plan.floorCents === 0
       ? undefined
-      : dollars === 'future'
-        ? 'Safety cushion, rising with inflation'
-        : `Safety cushion ${formatCentsCompact(now.plan.floorCents)}`
+      : `Safety cushion ${formatCentsCompact(now.plan.floorCents)} today, rising with inflation`
 
   return (
     // minmax(0, 1fr) columns, so a wide table scrolls inside its box instead of widening the page.
@@ -142,7 +169,7 @@ export function PlanPage() {
         onHideChanges={() => setBaseline(null)}
       />
 
-      {now && today ? (
+      {now && today && tableRows ? (
         <>
           <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
             <ScrubChart
@@ -154,26 +181,37 @@ export function PlanPage() {
               thisYear={thisYear}
               height="clamp(320px, 58vh, 680px)"
               ghost={ghost}
+              enough={enough}
               actions={
-                <div className="grid justify-items-start gap-1 sm:justify-items-end">
-                  <RadioSwitch
-                    legend="Show amounts in"
-                    options={dollarsOptions}
-                    value={dollars}
-                    onChange={setDollars}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {dollars === 'future'
-                      ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
-                      : 'Inflation already taken out'}
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground sm:text-right">
+                  In each year's own dollars, as statements will show them,
+                  <br className="hidden sm:inline" /> at {fractionToInput(now.plan.inflationRate)}%
+                  inflation
+                </p>
               }
             />
           </section>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <section className="min-w-0 rounded-xl border bg-card p-5">
-              <YearTable rows={now.shown.rows} dollars={dollars} />
+              <YearTable
+                rows={tableRows}
+                dollars={tableDollars}
+                actions={
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <RadioSwitch
+                      legend="Show amounts in"
+                      options={dollarsOptions}
+                      value={tableDollars}
+                      onChange={setTableDollars}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {tableDollars === 'future'
+                        ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
+                        : 'Inflation already taken out'}
+                    </p>
+                  </div>
+                }
+              />
             </section>
             <section className="grid content-start gap-6 rounded-xl border bg-card p-5">
               <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
@@ -199,7 +237,7 @@ export function PlanPage() {
         top={panelTop}
         changes={now && before ? describeChanges(now.kpis, before.kpis) : ''}
       >
-        <PlanForms plan={plan} projection={now?.projection ?? null} />
+        <PlanForms plan={plan} projection={now?.projection ?? null} futureDollars={{ thisYear }} />
       </EditPanel>
     </div>
   )

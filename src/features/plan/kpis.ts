@@ -1,4 +1,4 @@
-import type { Plan, Projection } from '@/engine'
+import { toFutureCents, type Plan, type Projection, type RetirementNeed } from '@/engine'
 import { formatCentsCompact } from '@/lib/money'
 
 /** One headline number in the banner. */
@@ -18,14 +18,17 @@ export interface Kpi {
 
 interface KpiInputs {
   plan: Plan
-  /** In the dollars being shown. */
+  /** In today's dollars. */
   projection: Projection
+  /** The same projection in each year's own dollars. */
+  shown: Projection
   /** Today's total, before the first year. */
   todayCents: number
-  /** From spendableEveryYear: always in today's dollars. */
-  spendableCents: number | null
-  /** Turns today's dollars at an age into the dollars being shown. */
-  shownAt: (cents: number, age: number) => number
+  /** From retirementNeed, in today's dollars. */
+  need: RetirementNeed
+  /** From spendableInRetirement: a year, in today's dollars. */
+  couldSpendCents: number | null
+  thisYear: number
 }
 
 const kpi = (fields: Partial<Kpi> & Pick<Kpi, 'key' | 'label' | 'detail'>): Kpi => ({
@@ -36,37 +39,31 @@ const kpi = (fields: Partial<Kpi> & Pick<Kpi, 'key' | 'label' | 'detail'>): Kpi 
   ...fields,
 })
 
-/** The banner's numbers: where you are, where you're heading, and what you could spend. */
+/**
+ * The banner's numbers, around the question "do I have enough?": where you
+ * are, what retiring needs and what you're on pace for, what you could
+ * spend once retired, and how it ends.
+ *
+ * Balances are in the dollars of their year, as your statements will show
+ * them, so your number is the one to look for on them. Spending stays in
+ * today's dollars, the only way to picture what it buys.
+ */
 export function planKpis({
   plan,
   projection,
+  shown,
   todayCents,
-  spendableCents,
-  shownAt,
+  need,
+  couldSpendCents,
+  thisYear,
 }: KpiInputs): Kpi[] {
-  const { peak, depletionAge, floorBreachAge, endingCents } = projection.summary
-  const kpis = [
+  const { depletionAge, floorBreachAge, endingCents } = shown.summary
+  const targetCents = toFutureCents(plan.targetEndingCents, plan.endAge + 1, plan)
+  // A plan that ends before retirement has nothing to retire on.
+  const retires = plan.retirementAge <= plan.endAge
+  return [
     kpi({ key: 'today', label: 'Today', amount: todayCents, detail: `Age ${plan.startAge}` }),
-  ]
-
-  // What you retire on: the balance at the end of your last working year.
-  const lastWorking = projection.rows.find((row) => row.age === plan.retirementAge - 1)
-  if (lastWorking) {
-    kpis.push(
-      kpi({
-        key: 'retirement',
-        label: 'At retirement',
-        amount: lastWorking.endCents,
-        detail: `Age ${plan.retirementAge}`,
-      }),
-    )
-  }
-
-  kpis.push(
-    kpi({ key: 'peak', label: 'Peak', amount: peak.balanceCents, detail: `At ${peak.age}` }),
-  )
-
-  kpis.push(
+    ...(retires ? retirementNumbers(plan, projection, need, couldSpendCents, thisYear) : []),
     kpi({
       key: 'runsOut',
       label: 'Money runs out',
@@ -79,10 +76,6 @@ export function planKpis({
             ? `Lasts past ${plan.endAge}`
             : `Your plan ends at ${plan.endAge}`,
     }),
-  )
-
-  const targetCents = shownAt(plan.targetEndingCents, plan.endAge + 1)
-  kpis.push(
     kpi({
       key: 'ending',
       label: `Left at ${plan.endAge}`,
@@ -92,24 +85,70 @@ export function planKpis({
           ? `Target ${formatCentsCompact(targetCents)}`
           : `Short of your ${formatCentsCompact(targetCents)} target`,
     }),
-  )
+  ]
+}
 
-  const finite = spendableCents !== null && Number.isFinite(spendableCents)
-  kpis.push(
+function retirementNumbers(
+  plan: Plan,
+  projection: Projection,
+  need: RetirementNeed,
+  couldSpendCents: number | null,
+  thisYear: number,
+): Kpi[] {
+  const retiredAlready = need.age === plan.startAge
+  // At the start of retirement, in that year's dollars.
+  const then = (cents: number) => toFutureCents(cents, need.age, plan)
+  const needCents = need.cents === null ? null : then(need.cents)
+  const onPaceCents = then(need.onPaceCents)
+  const spareCents = needCents === null ? null : onPaceCents - needCents
+  const plannedCents =
+    plan.retirementSpendingCents ??
+    projection.rows.find((row) => row.age === plan.retirementAge)?.livingCents ??
+    0
+  const finite = couldSpendCents !== null && Number.isFinite(couldSpendCents)
+
+  return [
     kpi({
-      key: 'spendable',
-      label: 'Spendable',
-      amount: finite ? spendableCents : null,
-      text: spendableCents === null ? '–' : 'No limit',
-      warning: finite && spendableCents < 0,
-      per: 'year',
+      key: 'need',
+      label: 'Your number',
+      amount: needCents,
+      text: '–',
+      warning: needCents === null,
+      per: null,
       detail:
-        finite && spendableCents < 0
-          ? "Cut this, in today's dollars"
-          : "More every year, in today's dollars",
+        needCents === null
+          ? 'No amount reaches your target'
+          : retiredAlready
+            ? 'What you need now'
+            : `In ${thisYear + need.age - plan.startAge}, when you retire`,
     }),
-  )
-  return kpis
+    kpi({
+      key: 'onPace',
+      label: retiredAlready ? 'You have' : 'On pace for',
+      amount: onPaceCents,
+      text: '',
+      warning: spareCents !== null && spareCents < 0,
+      per: null,
+      detail:
+        spareCents === null
+          ? `At ${need.age}`
+          : spareCents >= 0
+            ? `${formatCentsCompact(spareCents)} more than you need`
+            : `${formatCentsCompact(-spareCents)} short`,
+    }),
+    kpi({
+      key: 'couldSpend',
+      label: 'Could spend retired',
+      amount: finite ? Math.floor(couldSpendCents / 12) : null,
+      text: couldSpendCents === null ? '–' : 'No limit',
+      warning: couldSpendCents === null,
+      per: 'month',
+      detail:
+        couldSpendCents === null
+          ? 'Short even spending nothing'
+          : `Today's $ · plan ${formatCentsCompact(Math.round(plannedCents / 12))}`,
+    }),
+  ]
 }
 
 /** An amount as the banner shows it: "$1.5M", "+$9K/yr" added a year, or "$6,725/mo" a month. */
