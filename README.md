@@ -6,24 +6,24 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestones 1 to 3 of 8 done. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: buckets, experiences and the life timeline. See [Roadmap](#roadmap).
+**Status:** milestones 1 to 3 of 8 done. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: seasons, experiences and the life timeline. See [Roadmap](#roadmap).
 
 ## The idea
 
 - Money is a means to experiences, not the goal. The aim is to get the most out of life, not to die with the most money.
 - Experiences pay a "memory dividend", so having them earlier is worth more.
-- Life splits into time buckets (5–10 year seasons), and some experiences only fit certain windows of health, age and free time.
+- Life splits into seasons of 5 to 10 years (the book calls them time buckets), and some experiences only fit certain windows of health, age and free time.
 - Net worth should peak at some point and then be spent down on purpose, with a safety cushion so you never run out.
 - The app answers "What can I safely spend on living, and when?" rather than "Am I saving enough?"
 
 ## Planned features
 
-- **Life timeline:** an age axis split into buckets, experiences placed in them, and the net-worth curve above.
-- **Experience cards:** cost, one-off or recurring, target bucket or age, physical intensity, who it's with, priority, status and rating.
+- **Life timeline:** an age axis split into seasons, experiences placed in them, and the net-worth curve above.
+- **Experience cards:** cost, one-off or recurring, target season or age, physical intensity, who it's with, priority, status and rating.
 - **Spend-down projection:** accounts, savings, returns, income, a retirement age and retirement spending, projected to a chosen end age and aiming near zero.
 - **Impact panel:** how each experience changes your net-worth peak, retirement date and ending balance, plus how many hours of work it costs.
 - **Spendable:** how much more you could spend every year, or this year alone, while staying above your safety cushion and reaching your target. It's shown with the return it assumes.
-- **Window alerts:** a bucket is closing, or a physical experience is drifting past your expected high-energy years.
+- **Window alerts:** a season is closing, or a physical experience is drifting past your expected high-energy years.
 - **Leftover-money warning:** money projected to be unspent at death.
 - **Scenarios:** what-if changes (experiences switched off or moved) compared side by side.
 - **Where you could retire:** countries ranked by the age you could retire there, with your number in each. Prices come from the World Bank's price levels by country, raised for what living there as an expat costs. Country averages only, not cities.
@@ -92,8 +92,8 @@ The Zod schemas in `src/data/schemas.ts` define every record, and every write is
 - **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount (entered per month) with a start age and an end age or "at retirement"
 - **income:** name, yearly amount before tax in today's dollars, start age, end age or "at retirement", yearly raise before inflation (blank keeps up with inflation) (salary, Social Security, pension)
 - **spending** (shown as Other costs): costs on top of what you live on, like college or a car. Name, kind (survival or lifestyle), yearly amount, start age, end age
-- **buckets:** name, start age, end age
-- **experiences:** title, cost, one-off or recurring, bucket or target age, physical intensity (1–5), people, priority, status, rating
+- **seasons:** name, start age, end age
+- **experiences:** title, cost, one-off or recurring, season or target age, physical intensity (1–5), people, priority, status, rating
 - **scenarios:** a name plus its changes, stored as JSON
 
 ## Roadmap
@@ -101,7 +101,7 @@ The Zod schemas in `src/data/schemas.ts` define every record, and every write is
 - [x] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
 - [x] 2. Projection engine, with hand-checked tests
 - [x] 3. Your plan: profile, accounts, income and savings forms, and a plan page built around your number
-- [ ] 4. Buckets, experiences and the life timeline
+- [ ] 4. Seasons, experiences and the life timeline
 - [ ] 5. Impact panel, spendable, and side-by-side scenarios
 - [ ] 6. Hosting: JSON export and import, Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, deploy to Cloudflare Pages, install on phone
 - [ ] 7. Where you could retire: your number and retirement age in each country
