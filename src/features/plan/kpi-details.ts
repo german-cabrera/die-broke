@@ -6,9 +6,10 @@ import {
   type RetirementNeed,
   type YearRow,
 } from '@/engine'
-import { taxGroups } from '@/features/plan/tax-groups'
 import { formatCentsCompact, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
+
+import { taxGroups } from './tax-groups'
 
 export interface DetailRow {
   label: string

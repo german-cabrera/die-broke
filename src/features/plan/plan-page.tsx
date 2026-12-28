@@ -16,12 +16,13 @@ import { formatCents, formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
 import { chartPoints } from './chart-data'
+import { ClimbChart, type Ghost } from './climb-chart'
 import { shownAt, type Dollars } from './dollars'
 import { EditPanel } from './edit-panel'
 import { KpiBanner } from './kpi-banner'
+import { kpiDetails } from './kpi-details'
 import { describeChanges, planKpis } from './kpis'
 import { PlanForms } from './plan-forms'
-import { ScrubChart, type Ghost } from './scrub-chart'
 import { TaxBreakdown } from './tax-breakdown'
 import { YearTable } from './year-table'
 
@@ -42,23 +43,20 @@ function usePlanView(plan: Plan | null | undefined, thisYear: number) {
     const shown = inFutureDollars(projection, plan)
     const need = retirementNeed(plan)
     const todayCents = projection.rows[0].startCents
-    const kpis = planKpis({
-      plan,
-      projection,
-      shown,
-      todayCents,
-      need,
-      couldSpendCents: spendableInRetirement(plan),
-      thisYear,
-    })
-    return { plan, projection, shown, need, todayCents, kpis }
+    const couldSpendCents = spendableInRetirement(plan)
+    const inputs = { plan, projection, shown, need, couldSpendCents, thisYear }
+    const kpis = planKpis({ ...inputs, todayCents })
+    const details = kpiDetails(inputs)
+    return { plan, projection, shown, need, todayCents, kpis, details }
   }, [plan, thisYear])
 }
 
 /**
  * The plan page, built around one question: do I have enough? The banner
- * sets your number against what you're on pace for, the chart draws the
- * balance that's just enough, and a card shows how each year adds up.
+ * sets your number against what you're on pace for, and each number opens
+ * into its details. The chart is the climb to your number, with retirement
+ * at a glance beside it, and a card shows how each year adds up; the table
+ * below has every number behind it.
  *
  * Balances are in each year's own dollars, the amounts your statements will
  * show, so your number is one you can check against them. Spending is in
@@ -107,11 +105,6 @@ export function PlanPage() {
   const tableRows = useMemo(
     () => (tableDollars === 'future' ? now?.shown.rows : now?.projection.rows),
     [now, tableDollars],
-  )
-  const today = useMemo(
-    () =>
-      now ? { balanceCents: now.todayCents, byTax: now.projection.startByTaxCents } : undefined,
-    [now],
   )
   const ghost = useMemo((): Ghost | undefined => {
     if (!now || !before) return undefined
@@ -163,20 +156,21 @@ export function PlanPage() {
         ref={bannerRef}
         kpis={now?.kpis ?? null}
         before={before?.kpis ?? null}
+        details={now?.details ?? {}}
         editing={editing}
         onEdit={openEditor}
         onDone={() => setEditing(false)}
         onHideChanges={() => setBaseline(null)}
       />
 
-      {now && today && tableRows ? (
+      {now && tableRows ? (
         <>
           <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
-            <ScrubChart
+            <ClimbChart
               plan={now.plan}
               projection={now.shown}
               points={points}
-              today={today}
+              todayCents={now.todayCents}
               cushionLabel={cushionLabel}
               thisYear={thisYear}
               height="clamp(320px, 58vh, 680px)"
@@ -191,33 +185,33 @@ export function PlanPage() {
               }
             />
           </section>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <section className="min-w-0 rounded-xl border bg-card p-5">
-              <YearTable
-                rows={tableRows}
-                dollars={tableDollars}
-                actions={
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <RadioSwitch
-                      legend="Show amounts in"
-                      options={dollarsOptions}
-                      value={tableDollars}
-                      onChange={setTableDollars}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {tableDollars === 'future'
-                        ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
-                        : 'Inflation already taken out'}
-                    </p>
-                  </div>
-                }
-              />
-            </section>
-            <section className="grid content-start gap-6 rounded-xl border bg-card p-5">
-              <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
-              <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
-            </section>
-          </div>
+          <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
+            <YearTable
+              plan={now.plan}
+              rows={tableRows}
+              dollars={tableDollars}
+              thisYear={thisYear}
+              actions={
+                <div className="grid justify-items-start gap-1 sm:justify-items-end">
+                  <RadioSwitch
+                    legend="Show amounts in"
+                    options={dollarsOptions}
+                    value={tableDollars}
+                    onChange={setTableDollars}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {tableDollars === 'future'
+                      ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
+                      : 'Inflation already taken out'}
+                  </p>
+                </div>
+              }
+            />
+          </section>
+          <section className="grid content-start items-start gap-6 rounded-xl border bg-card p-5 sm:p-6 lg:grid-cols-2 lg:gap-12">
+            <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
+            <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
+          </section>
         </>
       ) : (
         <section className="grid justify-items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">

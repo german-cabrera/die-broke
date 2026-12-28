@@ -1,5 +1,4 @@
-import { linePath, niceTicks, stackBands, type View } from '@/features/plan/chart-geometry'
-
+import { linePath, niceTicks, stackBands, type View } from './chart-geometry'
 import type { SourceKey, Sources } from './climb'
 
 export const sourceKeys = [

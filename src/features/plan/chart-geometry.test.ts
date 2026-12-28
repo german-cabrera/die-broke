@@ -1,28 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChartPoint } from './chart-data'
 import {
   ageTicks,
   areaPath,
   linePath,
-  mixFrames,
   niceTicks,
   plotArea,
   scales,
   stackBands,
-  targetFrame,
-  type Frame,
 } from './chart-geometry'
-
-const point = (age: number, taxable: number, preTax = 0, roth = 0, floor = 0): ChartPoint => ({
-  age,
-  balanceCents: taxable + preTax + roth,
-  taxableCents: taxable,
-  preTaxCents: preTax,
-  rothCents: roth,
-  floorCents: floor,
-  experiences: [],
-})
 
 describe('niceTicks', () => {
   it('widens a range to round steps', () => {
@@ -81,56 +67,6 @@ describe('stackBands', () => {
       { key: 'preTax', lower: [100, 0], upper: [300, 300] },
       { key: 'roth', lower: [300, -50], upper: [300, -70] },
     ])
-  })
-})
-
-describe('targetFrame', () => {
-  const points = [point(27, 100_000_00), point(28, 400_000_00, 0, 0, 500_000_00), point(29, -10)]
-
-  it('fits the view to the years in range', () => {
-    const { frame } = targetFrame(points, { fromAge: 27, toAge: 27 }, false)
-    expect(frame.view).toEqual({ fromAge: 27, toAge: 28, minCents: 0, maxCents: 100_000_00 })
-    expect(frame.ages).toEqual([27, 28, 29])
-  })
-
-  it('makes room for the cushion when it is shown', () => {
-    const shown = targetFrame(points, { fromAge: 27, toAge: 28 }, true).frame.view
-    const hidden = targetFrame(points, { fromAge: 27, toAge: 28 }, false).frame.view
-    expect(shown.maxCents).toBeGreaterThanOrEqual(500_000_00)
-    expect(hidden.maxCents).toBeLessThan(500_000_00)
-  })
-
-  it('makes room for totals to compare with, in range', () => {
-    const compare = { ages: [27, 28, 40], totals: [900_000_00, 0, 5_000_000_00] }
-    const view = targetFrame(points, { fromAge: 27, toAge: 28 }, false, compare).frame.view
-    expect(view.maxCents).toBeGreaterThanOrEqual(900_000_00)
-    expect(view.maxCents).toBeLessThan(5_000_000_00)
-  })
-
-  it('reaches below zero for an overdrawn year', () => {
-    expect(targetFrame(points, { fromAge: 27, toAge: 29 }, false).frame.view.minCents).toBeLessThan(
-      0,
-    )
-  })
-})
-
-describe('mixFrames', () => {
-  const frame = (fromAge: number, ages: number[], taxable: number[]): Frame => ({
-    view: { fromAge, toAge: fromAge + 10, minCents: 0, maxCents: 100 },
-    ages,
-    byTax: { taxable, preTax: taxable.map(() => 0), roth: taxable.map(() => 0) },
-    floor: taxable.map(() => 0),
-  })
-
-  it('moves the view and the amounts part of the way', () => {
-    const mixed = mixFrames(frame(30, [30, 31], [0, 100]), frame(40, [30, 31], [100, 300]), 0.25)
-    expect(mixed.view.fromAge).toBe(32.5)
-    expect(mixed.byTax.taxable).toEqual([25, 150])
-  })
-
-  it('jumps to the new amounts when the years differ', () => {
-    const to = frame(30, [30, 31, 32], [1, 2, 3])
-    expect(mixFrames(frame(30, [30, 31], [0, 0]), to, 0.5).byTax).toBe(to.byTax)
   })
 })
 

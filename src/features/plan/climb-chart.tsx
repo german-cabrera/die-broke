@@ -13,17 +13,14 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { inflationFactor, type Plan, type Projection } from '@/engine'
-import type { ChartPoint } from '@/features/plan/chart-data'
-import { ageTicks, areaPath, linePath, plotArea, scales } from '@/features/plan/chart-geometry'
-import type { Ghost } from '@/features/plan/scrub-chart'
-import { YearCard } from '@/features/plan/year-card'
-import { calendarYear, yearEvents } from '@/features/plan/year-facts'
 import { formatCentsCompact, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 import { useElementSize } from '@/lib/use-element-size'
 import { useTweened } from '@/lib/use-tweened'
 import { cn } from '@/lib/utils'
 
+import type { ChartPoint } from './chart-data'
+import { ageTicks, areaPath, linePath, plotArea, scales } from './chart-geometry'
 import {
   climbRange,
   growthPassesSaving,
@@ -43,6 +40,8 @@ import {
   sourceKeys,
 } from './climb-geometry'
 import { RetirementChart, RetirementSummary } from './retirement-glance'
+import { YearCard } from './year-card'
+import { calendarYear, yearEvents } from './year-facts'
 
 /** The narrowest plot that has room for the year card beside the cursor. */
 const CARD_BESIDE_MIN_WIDTH = 640
@@ -66,6 +65,12 @@ const colorOf = Object.fromEntries(sourceList.map((s) => [s.key, s.color])) as R
 >
 
 type ChartView = 'climb' | 'all'
+
+/** Each year's total before the latest edits. */
+export interface Ghost {
+  ages: number[]
+  totals: number[]
+}
 
 interface ClimbChartProps {
   plan: Plan
@@ -97,9 +102,9 @@ interface ClimbChartProps {
  * chart out to every year; when money runs out or drops below the
  * cushion, the chart opens on every year instead.
  *
- * Like the current chart, a readout follows the year you point at, drag
- * to, swipe to or reach with the arrow keys, and a card shows how that
- * year's balance moved.
+ * A readout follows the year you point at, drag to, swipe to or reach with
+ * the arrow keys, and a card shows how that year's balance moved. Changes
+ * to the plan or the view animate from one picture to the next.
  */
 export function ClimbChart({
   plan,

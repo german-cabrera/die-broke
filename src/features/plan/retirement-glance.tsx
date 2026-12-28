@@ -1,21 +1,14 @@
 import { TriangleAlertIcon } from 'lucide-react'
 
 import { inflationFactor, type Plan, type Projection } from '@/engine'
-import {
-  ageTicks,
-  areaPath,
-  linePath,
-  margin,
-  niceTicks,
-  scales,
-} from '@/features/plan/chart-geometry'
-import { calendarYear } from '@/features/plan/year-facts'
 import { formatCentsCompact } from '@/lib/money'
 import { useElementSize } from '@/lib/use-element-size'
 import { cn } from '@/lib/utils'
 
+import { ageTicks, areaPath, linePath, margin, niceTicks, scales } from './chart-geometry'
 import { sources as sourceList, type Sources } from './climb'
 import { linePathWhere, partsOf, sourceBands, sourceKeys } from './climb-geometry'
+import { calendarYear } from './year-facts'
 
 const colorOf = Object.fromEntries(sourceList.map((s) => [s.key, s.color]))
 const ink = { primary: 'var(--foreground)', secondary: 'var(--muted-foreground)' }
