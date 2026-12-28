@@ -22,6 +22,7 @@ import { formatCentsCompact, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 import { useElementSize } from '@/lib/use-element-size'
 import { useTweened } from '@/lib/use-tweened'
+import { cn } from '@/lib/utils'
 
 import {
   climbRange,
@@ -41,7 +42,7 @@ import {
   sourceBands,
   sourceKeys,
 } from './climb-geometry'
-import { RetirementGlance } from './retirement-glance'
+import { RetirementChart, RetirementSummary } from './retirement-glance'
 
 /** The narrowest plot that has room for the year card beside the cursor. */
 const CARD_BESIDE_MIN_WIDTH = 640
@@ -280,9 +281,20 @@ export function ClimbChart({
     .filter((p) => p.age >= plan.retirementAge)
     .reduce((count, p) => count + p.experiences.length, 0)
 
+  // On the climb, retirement is a column of its own beside it, after a
+  // divider: a summary level with the readout, and its chart in the same row
+  // as the climb, so the two share a height, a baseline and a row of ages.
+  // On narrow screens it follows the climb instead.
+  const split = shown === 'climb'
+
   return (
-    <figure className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <figure
+      className={cn(
+        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4',
+        split && 'lg:grid-cols-[minmax(0,1fr)_1px_17rem] lg:gap-x-6',
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4 lg:col-start-1 lg:row-start-1">
         <div className="grid gap-1">
           <p className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">
@@ -335,7 +347,7 @@ export function ClimbChart({
         {actions}
       </div>
 
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground lg:col-start-1 lg:row-start-2">
         {sourceList
           .filter((s) => target.keys.includes(s.key))
           .map((s) => (
@@ -380,81 +392,63 @@ export function ClimbChart({
         )}
       </figcaption>
 
-      <div
-        className={
-          shown === 'climb'
-            ? 'grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]'
-            : 'grid grid-cols-[minmax(0,1fr)]'
-        }
-      >
-        <div ref={measure} className="min-w-0">
-          <div
-            ref={sliderRef}
-            role="slider"
-            tabIndex={0}
-            aria-label="Your balance by age"
-            aria-valuemin={fromAge}
-            aria-valuemax={toAge}
-            aria-valuenow={age ?? fromAge}
-            aria-valuetext={
-              age === null
-                ? `Today: ${formatDollars(valueCents)}`
-                : `Age ${age}, ${year}: ${formatDollars(valueCents)}`
-            }
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerLeave={(event) => event.pointerType === 'mouse' && setSelected(null)}
-            onPointerUp={onPointerEnd}
-            onPointerCancel={onPointerEnd}
-            onKeyDown={onKeyDown}
-            onFocus={onFocus}
-            onBlur={() => setSelected(null)}
-            className="relative cursor-crosshair touch-pan-y rounded-md overscroll-x-contain outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            style={{ height }}
-          >
-            {geometry && (
-              <Plot
-                id={id}
-                plan={plan}
-                thisYear={thisYear}
-                geometry={geometry}
-                view={frame.view}
-                ages={frame.ages}
-                yTicks={target.yTicks}
-                points={points}
-                peak={peak.age >= fromAge && peak.age <= toAge ? peak : null}
-                age={age}
-                showCushion={showCushion}
-                number={number}
-                marks={shown === 'climb' ? marks : { milestones: [], passes: null }}
-                width={width}
-                height={plotHeight}
-              />
-            )}
-            {row && cardBeside && cardStyle && (
-              <YearCard
-                ref={measureCard}
-                row={row}
-                experiences={point?.experiences ?? []}
-                className="pointer-events-none absolute transition-[left,top] duration-150 ease-out motion-reduce:transition-none"
-                style={cardStyle}
-              />
-            )}
-          </div>
+      <div ref={measure} className="min-w-0 lg:col-start-1 lg:row-start-3">
+        <div
+          ref={sliderRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Your balance by age"
+          aria-valuemin={fromAge}
+          aria-valuemax={toAge}
+          aria-valuenow={age ?? fromAge}
+          aria-valuetext={
+            age === null
+              ? `Today: ${formatDollars(valueCents)}`
+              : `Age ${age}, ${year}: ${formatDollars(valueCents)}`
+          }
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerLeave={(event) => event.pointerType === 'mouse' && setSelected(null)}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onKeyDown={onKeyDown}
+          onFocus={onFocus}
+          onBlur={() => setSelected(null)}
+          className="relative cursor-crosshair touch-pan-y rounded-md overscroll-x-contain outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          style={{ height }}
+        >
+          {geometry && (
+            <Plot
+              id={id}
+              plan={plan}
+              thisYear={thisYear}
+              geometry={geometry}
+              view={frame.view}
+              ages={frame.ages}
+              yTicks={target.yTicks}
+              points={points}
+              peak={peak.age >= fromAge && peak.age <= toAge ? peak : null}
+              age={age}
+              showCushion={showCushion}
+              number={number}
+              marks={shown === 'climb' ? marks : { milestones: [], passes: null }}
+              width={width}
+              height={plotHeight}
+            />
+          )}
+          {row && cardBeside && cardStyle && (
+            <YearCard
+              ref={measureCard}
+              row={row}
+              experiences={point?.experiences ?? []}
+              className="pointer-events-none absolute transition-[left,top] duration-150 ease-out motion-reduce:transition-none"
+              style={cardStyle}
+            />
+          )}
         </div>
-        {shown === 'climb' && (
-          <RetirementGlance
-            plan={plan}
-            projection={projection}
-            sources={sources}
-            enough={enough?.path}
-            experiences={retiredExperiences}
-            onShowAll={() => show('all')}
-          />
-        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:col-start-1 lg:row-start-4">
         {row && !cardBeside ? (
           <YearCard row={row} experiences={point?.experiences ?? []} className="w-full" />
         ) : (
@@ -469,6 +463,35 @@ export function ClimbChart({
           </Button>
         )}
       </div>
+
+      {split && (
+        <>
+          <div
+            className="hidden bg-border lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:block"
+            aria-hidden
+          />
+          <RetirementSummary
+            plan={plan}
+            projection={projection}
+            experiences={retiredExperiences}
+            className="border-t pt-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:pt-0"
+          />
+          <RetirementChart
+            plan={plan}
+            projection={projection}
+            sources={sources}
+            enough={enough?.path}
+            thisYear={thisYear}
+            onShowAll={() => show('all')}
+            className="lg:col-start-3 lg:row-start-3"
+          />
+          <div className="lg:col-start-3 lg:row-start-4">
+            <Button variant="outline" size="sm" onClick={() => show('all')}>
+              Show all years to {plan.endAge}
+            </Button>
+          </div>
+        </>
+      )}
     </figure>
   )
 }
