@@ -74,8 +74,8 @@ export function ageTicks(fromAge: number, toAge: number, plotWidth: number, minG
   return ticks
 }
 
-export interface Band {
-  key: TaxTreatment
+export interface Band<K extends string = TaxTreatment> {
+  key: K
   lower: number[]
   upper: number[]
 }
@@ -85,17 +85,17 @@ export interface Band {
  * upward from zero and negative ones downward, so an overdrawn account
  * shows below the line instead of cancelling out the others.
  */
-export function stackBands(
-  byTax: Record<TaxTreatment, number[]>,
-  keys: readonly TaxTreatment[],
-): Band[] {
-  const length = keys.length > 0 ? byTax[keys[0]].length : 0
+export function stackBands<K extends string>(
+  byKey: Record<K, number[]>,
+  keys: readonly K[],
+): Band<K>[] {
+  const length = keys.length > 0 ? byKey[keys[0]].length : 0
   const above = new Array<number>(length).fill(0)
   const below = new Array<number>(length).fill(0)
   return keys.map((key) => {
     const lower: number[] = []
     const upper: number[] = []
-    byTax[key].forEach((cents, i) => {
+    byKey[key].forEach((cents, i) => {
       const base = cents >= 0 ? above : below
       lower.push(base[i])
       base[i] += cents
