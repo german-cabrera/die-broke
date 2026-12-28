@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestones 1 to 3 of 8 done. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: buckets, experiences and the life timeline. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -26,6 +26,7 @@ Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book
 - **Window alerts:** a bucket is closing, or a physical experience is drifting past your expected high-energy years.
 - **Leftover-money warning:** money projected to be unspent at death.
 - **Scenarios:** what-if changes (experiences switched off or moved) compared side by side.
+- **Where you could retire:** countries ranked by the age you could retire there, with your number in each. Prices come from the World Bank's price levels by country, raised for what living there as an expat costs. Country averages only, not cities.
 - **Export/import:** the whole plan as a JSON file, for backups and later migration.
 
 ## Tech stack
@@ -99,15 +100,18 @@ The Zod schemas in `src/data/schemas.ts` define every record, and every write is
 
 - [x] 1. Set up the app: Vite, Tailwind, shadcn/ui, and Dexie storage in `src/data`
 - [x] 2. Projection engine, with hand-checked tests
-- [ ] 3. Profile, accounts and income forms; net-worth chart; JSON export/import
+- [x] 3. Your plan: profile, accounts, income and savings forms, and a plan page built around your number
 - [ ] 4. Buckets, experiences and the life timeline
 - [ ] 5. Impact panel, spendable, and side-by-side scenarios
-- [ ] 6. Polish
-- [ ] 7. Hosting: Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, import from JSON, deploy to Cloudflare Pages, install on phone
+- [ ] 6. Hosting: JSON export and import, Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, deploy to Cloudflare Pages, install on phone
+- [ ] 7. Where you could retire: your number and retirement age in each country
+- [ ] 8. Polish
 
 **Later**
 
 - **Tax rate estimator:** suggests your effective rate from filing status, state and income, using the current year's brackets.
+- **Tracking over time:** balances entered with a date, rolled forward from the last entry, with a history.
+- **Prices below country level:** cities abroad, and US states and metro areas from the BEA's regional price parities.
 - **Real tax model:** yearly brackets and deductions, capital gains on brokerage accounts, Social Security tax, the 10% penalty before 59½, contribution limits and required withdrawals.
 - **Monte Carlo:** many runs with random returns, in a Web Worker, so "spendable" can come with a probability.
 
