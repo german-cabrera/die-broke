@@ -90,7 +90,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
               id={`${id}-inflation`}
               label="Inflation (% a year)"
               inputMode="decimal"
-              hint="About 3% is the long-run US average. Everything is shown in today's dollars, so returns and raises are counted after it."
+              hint="About 3% is the long-run US average. It grows balances into each year's own dollars, as statements will show them; spending stays in today's dollars."
               error={errors.inflation?.message}
               {...register('inflation')}
             />
