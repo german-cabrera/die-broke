@@ -17,12 +17,13 @@ import { EditPanel } from '@/features/plan/edit-panel'
 import { describeChanges, planKpis } from '@/features/plan/kpis'
 import { PlanForms } from '@/features/plan/plan-forms'
 import { Assumptions } from '@/features/plan/plan-page'
-import { ScrubChart, type Ghost } from '@/features/plan/scrub-chart'
+import type { Ghost } from '@/features/plan/scrub-chart'
 import { TaxBreakdown } from '@/features/plan/tax-breakdown'
 import { YearTable } from '@/features/plan/year-table'
 import { formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
+import { ClimbChart } from './climb-chart'
 import { KpiBanner } from './kpi-banner'
 import { kpiDetails } from './kpi-details'
 
@@ -53,7 +54,8 @@ function usePlanView(plan: Plan | null | undefined, thisYear: number) {
 
 /**
  * The working copy of the plan page: each headline number opens into its
- * details, in today's dollars and the dollars of its year.
+ * details, in today's dollars and the dollars of its year, and the chart
+ * is about the climb to your number, with retirement at a glance beside it.
  *
  * Like the plan page, it's built around one question: do I have enough? The banner
  * sets your number against what you're on pace for, the chart draws the
@@ -106,11 +108,6 @@ export function WorkingPlanPage() {
   const tableRows = useMemo(
     () => (tableDollars === 'future' ? now?.shown.rows : now?.projection.rows),
     [now, tableDollars],
-  )
-  const today = useMemo(
-    () =>
-      now ? { balanceCents: now.todayCents, byTax: now.projection.startByTaxCents } : undefined,
-    [now],
   )
   const ghost = useMemo((): Ghost | undefined => {
     if (!now || !before) return undefined
@@ -169,14 +166,14 @@ export function WorkingPlanPage() {
         onHideChanges={() => setBaseline(null)}
       />
 
-      {now && today && tableRows ? (
+      {now && tableRows ? (
         <>
           <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
-            <ScrubChart
+            <ClimbChart
               plan={now.plan}
               projection={now.shown}
               points={points}
-              today={today}
+              todayCents={now.todayCents}
               cushionLabel={cushionLabel}
               thisYear={thisYear}
               height="clamp(320px, 58vh, 680px)"
