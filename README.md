@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. A working copy (Working, at the top right, or `#working`) is where screen changes are tried next to the current ones before replacing them; it matches Current again. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -51,8 +51,7 @@ The app runs locally first: everything runs in the browser and data stays on you
 src/
   engine/      projection math: pure TypeScript, no React or storage imports
   data/        all storage code; screens use only the hooks exported here
-  features/    screens, one folder per area (plan, experiences); working/ holds changes
-               being tried before they replace the current screens
+  features/    screens, one folder per area (plan, experiences)
   components/  shared UI; components/ui holds the shadcn/ui components
   lib/         small helpers: money, percents, form field parsing, a few hooks
 ```
