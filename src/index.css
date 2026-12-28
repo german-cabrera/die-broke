@@ -76,6 +76,10 @@
   --viz-taxable: #257de0;
   --viz-pretax: #f47230;
   --viz-roth: #00b894;
+  /* Where the balance came from: neutral for what you put in, a color for growth. */
+  --viz-had: #8f8f8f;
+  --viz-saved: #5c5c5c;
+  --viz-growth: #7c5cf0;
   --viz-grid: #e7e7e7;
   --viz-axis: #c2c2c2;
   --radius: 0.625rem;
@@ -118,6 +122,9 @@
   --viz-taxable: #338ced;
   --viz-pretax: #e76624;
   --viz-roth: #00a888;
+  --viz-had: #666666;
+  --viz-saved: #9a9a9a;
+  --viz-growth: #c3b6ff;
   --viz-grid: #303030;
   --viz-axis: #474747;
   --sidebar: oklch(0.205 0 0);
