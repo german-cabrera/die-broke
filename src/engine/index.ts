@@ -2,6 +2,7 @@
 // or network code, and the same inputs always give the same outputs.
 export { inFutureDollars, inflationFactor, toFutureCents } from './dollars'
 export { impactOf, type ExperienceImpact } from './impact'
+export { retirementNeed, type RetirementNeed } from './number'
 export {
   afterTaxCents,
   averageReturn,
@@ -11,5 +12,5 @@ export {
   UNASSIGNED_CASH_ID,
   type ProjectionOptions,
 } from './projection'
-export { spendableEveryYear, spendableThisYear } from './spendable'
+export { spendableEveryYear, spendableInRetirement, spendableThisYear } from './spendable'
 export type * from './types'

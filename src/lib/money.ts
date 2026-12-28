@@ -26,6 +26,14 @@ const compactDollars = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 1,
 })
+// Millions get a second decimal, so $1.41M and $1.46M don't both read $1.4M or $1.5M.
+const compactMillions = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
 
 /** Formats cents as US dollars: 450000 -> "$4,500", 8050 -> "$80.50". */
 export function formatCents(cents: Cents): string {
@@ -48,11 +56,13 @@ export function formatDollars(cents: Cents): string {
 
 /**
  * Short dollars for headline numbers and chart labels: in full under
- * $10,000, compact above it: 945000 -> "$9,450", 125000000 -> "$1.3M".
+ * $10,000, compact above it: 945000 -> "$9,450", 4562000 -> "$45.6K",
+ * 140652300 -> "$1.41M".
  * `always` makes small amounts compact too, so an axis uses one style.
  */
 export function formatCentsCompact(cents: Cents, { always = false } = {}): string {
   const dollars = Math.round(cents / 100) || 0
+  if (Math.abs(dollars) >= 1_000_000) return compactMillions.format(dollars)
   return always || Math.abs(dollars) >= 10_000
     ? compactDollars.format(dollars)
     : wholeDollars.format(dollars)

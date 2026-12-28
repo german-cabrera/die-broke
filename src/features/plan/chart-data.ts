@@ -1,15 +1,9 @@
 import type { Experience } from '@/data'
 import type { YearRow } from '@/engine'
 
-/** One point on the net-worth chart: a year of the projection. */
+/** What the chart marks on a year of the projection, besides its balance. */
 export interface ChartPoint {
   age: number
-  /** The total balance at the end of that year. */
-  balanceCents: number
-  /** The same balance split by how it's taxed, for the stacked bands. */
-  taxableCents: number
-  preTaxCents: number
-  rothCents: number
   /** The safety cushion at the end of that year: flat in today's dollars, rising in future dollars. */
   floorCents: number
   /** Experiences planned for that age, shown as a marker. */
@@ -44,10 +38,6 @@ export function chartPoints(
   }
   return rows.map((row) => ({
     age: row.age,
-    balanceCents: row.endCents,
-    taxableCents: row.endByTaxCents.taxable,
-    preTaxCents: row.endByTaxCents.preTax,
-    rothCents: row.endByTaxCents.roth,
     floorCents: shownAt(floorCents, row.age + 1),
     experiences: byAge.get(row.age) ?? [],
   }))

@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useMemo } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 
 import { FormButtons, FormError, TextField } from '@/components/field'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { saveRetirement, type Profile, type RetirementInput } from '@/data'
+import { toFutureCents } from '@/engine'
 import { errorMessage } from '@/lib/errors'
-import { formatCentsCompact, formatDollars } from '@/lib/money'
+import { formatCentsCompact, formatDollars, parseDollars } from '@/lib/money'
+import { fractionToInput } from '@/lib/percent'
 
 import { retirementFormSchema, retirementFormValues, type PlanAges } from './form-schemas'
 
@@ -22,6 +24,11 @@ interface RetirementCardProps {
   atRetirementCents: number | null
   /** Incomes and savings that stop when you retire. */
   stops: string[]
+  /**
+   * When given, amounts also show in the dollars of the year you retire:
+   * spending as you type it, and what you'd have saved.
+   */
+  future?: { inflationRate: number; startAge: number; thisYear: number }
 }
 
 const perMonth = (yearlyCents: number) => formatDollars(Math.round(yearlyCents / 12))
@@ -54,6 +61,7 @@ function RetirementForm({
   lastWorkingLivingCents,
   atRetirementCents,
   stops,
+  future,
 }: RetirementCardProps & { profile: Profile }) {
   const id = useId()
   // Built from the two ages, not the ages object, which is new on every render.
@@ -64,6 +72,7 @@ function RetirementForm({
     [current, end],
   )
   const {
+    control,
     register,
     handleSubmit,
     getValues,
@@ -71,6 +80,7 @@ function RetirementForm({
     setError,
     formState: { errors, isDirty, isSubmitting, isSubmitSuccessful },
   } = useForm({ resolver: zodResolver(schema), defaultValues: retirementFormValues(profile) })
+  const typed = useWatch({ control })
 
   async function onSubmit(values: RetirementInput) {
     try {
@@ -81,13 +91,34 @@ function RetirementForm({
     }
   }
 
+  // Spending is entered in today's dollars; what it will take then, as typed.
+  const typedAge = Number(typed.retirementAge)
+  const retireAge =
+    future && Number.isInteger(typedAge) && typedAge >= future.startAge
+      ? typedAge
+      : profile.retirementAge
+  const typedMonthly = parseDollars(typed.monthlySpending ?? '')
+  const monthlyCents =
+    typedMonthly ??
+    (lastWorkingLivingCents === null ? null : Math.round(lastWorkingLivingCents / 12))
+  const inYear = (age: number) => (future ? future.thisYear + age - future.startAge : 0)
+  const thenFact =
+    future &&
+    monthlyCents !== null &&
+    monthlyCents > 0 &&
+    retireAge > future.startAge &&
+    `In today's dollars. At ${fractionToInput(future.inflationRate)}% inflation, ${formatDollars(monthlyCents)} a month today is about ${formatDollars(toFutureCents(monthlyCents, retireAge, future))} a month in ${inYear(retireAge)}, your first year retired.`
+
   const facts = [
+    thenFact,
     livingNowCents !== null && `You live on about ${perMonth(livingNowCents)} a month now.`,
     stops.length > 0 &&
       `When you retire at ${profile.retirementAge}, these stop: ${stops.join(', ')}.`,
     atRetirementCents !== null &&
-      `You'd have about ${formatCentsCompact(atRetirementCents)} saved by then.`,
-  ].filter((fact) => fact !== false)
+      (future
+        ? `You'd have about ${formatCentsCompact(toFutureCents(atRetirementCents, profile.retirementAge, future))} saved by then, in ${inYear(profile.retirementAge)} dollars.`
+        : `You'd have about ${formatCentsCompact(atRetirementCents)} saved by then.`),
+  ].filter((fact) => typeof fact === 'string')
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">

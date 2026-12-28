@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. You see where it's heading: a net-worth chart split into pre-tax, Roth and taxable money, headline numbers and the year-by-year table behind them, in today's dollars or future dollars. Next up: JSON export and import. See [Roadmap](#roadmap).
+**Status:** milestone 3 of 7 in progress. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. Next up: JSON export and import. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -33,7 +33,7 @@ Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book
 - **TypeScript** throughout
 - **React + Vite**: a single-page app, installable as a PWA (`vite-plugin-pwa`)
 - **Tailwind CSS + shadcn/ui** for styling and components
-- **Recharts** for the net-worth chart; custom SVG for the life timeline
+- **Custom SVG** for the net-worth chart and the life timeline
 - **React Hook Form + Zod** for forms and validation
 - **Dexie** (IndexedDB) for storage in the browser
 - **Zustand** for the what-if sandbox
@@ -53,7 +53,7 @@ src/
   data/        all storage code; screens use only the hooks exported here
   features/    screens, one folder per area (plan, experiences)
   components/  shared UI; components/ui holds the shadcn/ui components
-  lib/         small helpers: money, percents, form field parsing
+  lib/         small helpers: money, percents, form field parsing, a few hooks
 ```
 
 ### Rules
@@ -78,6 +78,7 @@ src/
 - **Taxes:** one flat effective rate, on income after pre-tax contributions and on 401k withdrawals.
 - **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the safety cushion (the floor, in code), and the ending balance.
 - **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the safety cushion and ends at or above the target. Negative means you'd need to cut.
+- **Your number:** the least you need when you retire, in today's dollars, to stay above the cushion and end at the target, and the most you could spend a year once retired.
 - **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
 - **Later:** Monte Carlo in a Web Worker, real tax rules, early-withdrawal penalties, contribution limits and required withdrawals.
 

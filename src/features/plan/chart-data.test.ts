@@ -8,7 +8,7 @@ import { shownAt } from './dollars'
 
 const todays = { floorCents: 0, shownAt: (cents: number) => cents }
 
-function row(age: number, endCents: number, preTaxCents = 0): YearRow {
+function row(age: number, endCents: number): YearRow {
   return {
     age,
     startCents: 0,
@@ -27,7 +27,7 @@ function row(age: number, endCents: number, preTaxCents = 0): YearRow {
     growthCents: 0,
     endCents,
     accountEndCents: {},
-    endByTaxCents: { preTax: preTaxCents, roth: 0, taxable: endCents - preTaxCents },
+    endByTaxCents: { preTax: 0, roth: 0, taxable: endCents },
   }
 }
 
@@ -46,23 +46,8 @@ function experience(id: string, targetAge: number | null, costCents = 100_000): 
 describe('chartPoints', () => {
   const rows = [row(35, 1_000), row(36, 2_000), row(37, 1_500)]
 
-  it('plots the end-of-year balance at each age', () => {
-    expect(chartPoints(rows, [], todays).map((p) => [p.age, p.balanceCents])).toEqual([
-      [35, 1_000],
-      [36, 2_000],
-      [37, 1_500],
-    ])
-  })
-
-  it('splits each balance by how it is taxed', () => {
-    const [point] = chartPoints([row(35, 1_000, 400)], [], todays)
-
-    expect(point).toMatchObject({
-      balanceCents: 1_000,
-      taxableCents: 600,
-      preTaxCents: 400,
-      rothCents: 0,
-    })
+  it('has a point for each year of the projection', () => {
+    expect(chartPoints(rows, [], todays).map((p) => p.age)).toEqual([35, 36, 37])
   })
 
   it('attaches experiences to the year of their target age', () => {

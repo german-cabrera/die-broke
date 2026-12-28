@@ -5,7 +5,8 @@ import { PlanPage } from '@/features/plan/plan-page'
 
 function App() {
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 px-4 py-10">
+    // The plan is a dashboard, so it gets the width of the screen.
+    <main className="mx-auto flex min-h-svh max-w-7xl flex-col gap-6 px-4 py-10">
       <header>
         <h1 className="font-heading text-2xl font-semibold">Die Broke</h1>
         <p className="text-muted-foreground">Plan your money and your experiences together.</p>
@@ -20,7 +21,10 @@ function App() {
             <PlanPage />
           </TabsContent>
           <TabsContent value="experiences">
-            <ExperiencesPage />
+            {/* Forms read best in a column, not across the whole screen. */}
+            <div className="max-w-2xl">
+              <ExperiencesPage />
+            </div>
           </TabsContent>
         </Tabs>
       </ErrorBoundary>
