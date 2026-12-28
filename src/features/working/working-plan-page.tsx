@@ -19,13 +19,13 @@ import { PlanForms } from '@/features/plan/plan-forms'
 import { Assumptions } from '@/features/plan/plan-page'
 import type { Ghost } from '@/features/plan/scrub-chart'
 import { TaxBreakdown } from '@/features/plan/tax-breakdown'
-import { YearTable } from '@/features/plan/year-table'
 import { formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
 import { ClimbChart } from './climb-chart'
 import { KpiBanner } from './kpi-banner'
 import { kpiDetails } from './kpi-details'
+import { YearTable } from './year-table'
 
 const dollarsOptions: { value: Dollars; label: string }[] = [
   { value: 'today', label: "Today's dollars" },
@@ -188,33 +188,33 @@ export function WorkingPlanPage() {
               }
             />
           </section>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <section className="min-w-0 rounded-xl border bg-card p-5">
-              <YearTable
-                rows={tableRows}
-                dollars={tableDollars}
-                actions={
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <RadioSwitch
-                      legend="Show amounts in"
-                      options={dollarsOptions}
-                      value={tableDollars}
-                      onChange={setTableDollars}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {tableDollars === 'future'
-                        ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
-                        : 'Inflation already taken out'}
-                    </p>
-                  </div>
-                }
-              />
-            </section>
-            <section className="grid content-start gap-6 rounded-xl border bg-card p-5">
-              <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
-              <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
-            </section>
-          </div>
+          <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
+            <YearTable
+              plan={now.plan}
+              rows={tableRows}
+              dollars={tableDollars}
+              thisYear={thisYear}
+              actions={
+                <div className="grid justify-items-start gap-1 sm:justify-items-end">
+                  <RadioSwitch
+                    legend="Show amounts in"
+                    options={dollarsOptions}
+                    value={tableDollars}
+                    onChange={setTableDollars}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {tableDollars === 'future'
+                      ? `As statements will read, at ${fractionToInput(now.plan.inflationRate)}% inflation`
+                      : 'Inflation already taken out'}
+                  </p>
+                </div>
+              }
+            />
+          </section>
+          <section className="grid content-start items-start gap-6 rounded-xl border bg-card p-5 sm:p-6 lg:grid-cols-2 lg:gap-12">
+            <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
+            <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
+          </section>
         </>
       ) : (
         <section className="grid justify-items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
