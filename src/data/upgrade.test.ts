@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { runProjection } from '@/engine'
 
+import { experienceSchema } from './schemas'
+
 // Each test builds an old database, then imports a fresh copy of ./db,
 // whose open() upgrades it in place.
 beforeEach(async () => {
@@ -36,8 +38,24 @@ it('upgrades a version 1 database to the current version without losing experien
   const { db } = await import('./db')
   await db.open()
 
-  expect(db.verno).toBe(5)
-  expect(await db.experiences.toArray()).toEqual([experience])
+  expect(db.verno).toBe(6)
+  const { targetAge: _, ...kept } = experience
+  const upgraded = await db.experiences.toArray()
+  expect(upgraded).toEqual([
+    {
+      ...kept,
+      recurrence: 'once',
+      seasonId: null,
+      startAge: 35,
+      endAge: 35,
+      intensity: 2,
+      people: '',
+      priority: 'want',
+      status: 'planned',
+      rating: null,
+    },
+  ])
+  expect(experienceSchema.safeParse(upgraded[0]).success).toBe(true)
   expect(await db.accounts.count()).toBe(0)
   expect(await db.contributions.count()).toBe(0)
 })
@@ -187,12 +205,13 @@ describe('upgrading a version 4 plan', () => {
     // What version 4 projected: returns after inflation, as given.
     const before = buildPlan(
       {
-        profile: { ...profile, inflationRate: 0 },
+        profile: { ...profile, inflationRate: 0, highEnergyEndAge: 60 },
         accounts: accounts.map((a) => ({ ...a, type: a.type as 'cash' | 'taxable' | '401k' })),
         incomes: incomes.map((income) => ({ ...income, raiseRate: null })),
         contributions: [],
         spending: [],
         experiences: [],
+        seasons: [],
       },
       today,
     )
@@ -201,6 +220,78 @@ describe('upgrading a version 4 plan', () => {
 
     const endCents = (plan: typeof before) => runProjection(plan).rows.map((row) => row.endCents)
     expect(endCents(after)).toEqual(endCents(before))
+  })
+})
+
+describe('upgrading a version 5 plan', () => {
+  const dated = crypto.randomUUID()
+  const someday = crypto.randomUUID()
+
+  async function openV5Plan() {
+    const v5 = new Dexie('die-broke')
+    v5.version(1).stores({ experiences: 'id, userId' })
+    v5.version(2).stores({
+      profiles: 'id, userId',
+      accounts: 'id, userId',
+      incomes: 'id, userId',
+      spending: 'id, userId',
+    })
+    v5.version(3).stores({ contributions: 'id, userId, accountId, incomeId' })
+    v5.version(4).stores({})
+    v5.version(5).stores({})
+    await v5.table('profiles').add({
+      ...stamps,
+      id: 'p',
+      birthDate: '1991-06-15',
+      endAge: 90,
+      retirementAge: 60,
+      retirementSpendingCents: null,
+      floorCents: 0,
+      targetEndingCents: 0,
+      taxRate: 0.22,
+      inflationRate: 0.03,
+    })
+    const experience = { ...stamps, costCents: 500_000 }
+    await v5.table('experiences').bulkAdd([
+      { ...experience, id: dated, title: 'Dated', targetAge: 40 },
+      { ...experience, id: someday, title: 'Someday', targetAge: null },
+    ])
+    v5.close()
+
+    const { db } = await import('./db')
+    await db.open()
+    return db
+  }
+
+  it('ends high-energy years at 60, and turns target ages into one-offs at that age', async () => {
+    const db = await openV5Plan()
+
+    expect(await db.profiles.get('p')).toMatchObject({ highEnergyEndAge: 60 })
+    const experiences = await db.experiences.toArray()
+    expect(await db.experiences.get(dated)).toMatchObject({
+      recurrence: 'once',
+      startAge: 40,
+      endAge: 40,
+      status: 'planned',
+    })
+    expect(await db.experiences.get(someday)).toMatchObject({
+      recurrence: 'once',
+      startAge: null,
+      endAge: null,
+      status: 'idea',
+    })
+    expect(experiences.every((e) => experienceSchema.safeParse(e).success)).toBe(true)
+    expect(await db.seasons.count()).toBe(0)
+  })
+
+  it('counts the same experiences in the same years', async () => {
+    await openV5Plan()
+    const { buildPlan, loadPlanRecords } = await import('./plan')
+
+    // Version 5 counted an experience at its target age, and left out those without one.
+    expect(buildPlan(await loadPlanRecords(), new Date('2026-12-28'))?.experiences).toEqual([
+      { id: dated, yearlyCents: 500_000, startAge: 40, endAge: 40 },
+    ])
   })
 })
 

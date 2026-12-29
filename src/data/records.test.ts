@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { deleteAccount, listAccounts, saveAccount } from './accounts'
 import { listContributions, saveContribution } from './contributions'
 import { db, LOCAL_USER_ID } from './db'
-import { listExperiences, saveExperience } from './experiences'
+import { deleteExperience, listExperiences, saveExperience } from './experiences'
 import { deleteIncome, listIncomes, saveIncome } from './incomes'
 import { getProfile, saveProfile, saveRetirement } from './profile'
-import type { AboutYouInput, AccountInput } from './schemas'
+import type { AboutYouInput, AccountInput, ExperienceInput, SeasonInput } from './schemas'
+import { addSeasons, deleteSeason, listSeasons, saveSeason } from './seasons'
 import { listSpending, saveSpending } from './spending'
 
 const account: AccountInput = {
@@ -25,6 +26,23 @@ const profile: AboutYouInput = {
   taxRate: 0.22,
   inflationRate: 0.03,
 }
+
+const trip: ExperienceInput = {
+  title: 'Japan',
+  costCents: 600_000,
+  recurrence: 'once',
+  seasonId: null,
+  startAge: 36,
+  endAge: 36,
+  intensity: 2,
+  people: '',
+  priority: 'want',
+  status: 'planned',
+  rating: null,
+}
+
+const early30s: SeasonInput = { name: 'Early 30s', startAge: 30, endAge: 34 }
+const late30s: SeasonInput = { name: 'Late 30s', startAge: 35, endAge: 39 }
 
 /** Lets the clock move on, so timestamps differ. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
@@ -89,7 +107,7 @@ describe('saving records', () => {
       startAge: 35,
       endAge: 95,
     })
-    await saveExperience({ title: 'Japan', costCents: 600_000, targetAge: 36 })
+    await saveExperience(trip)
 
     expect(await listIncomes()).toHaveLength(1)
     expect(await listSpending()).toHaveLength(1)
@@ -190,6 +208,16 @@ describe('profile', () => {
     )
   })
 
+  it('ends high-energy years at 60 to start, and keeps them on later saves', async () => {
+    await saveProfile(profile)
+    expect(await getProfile()).toMatchObject({ highEnergyEndAge: 60 })
+
+    await db.profiles.toCollection().modify({ highEnergyEndAge: 55 })
+    await saveProfile({ ...profile, endAge: 90 })
+    await saveRetirement({ retirementAge: 60, retirementSpendingCents: null })
+    expect(await getProfile()).toMatchObject({ highEnergyEndAge: 55 })
+  })
+
   it('needs About you before Retirement', async () => {
     await expect(
       saveRetirement({ retirementAge: 60, retirementSpendingCents: null }),
@@ -198,6 +226,98 @@ describe('profile', () => {
 
   it('rejects a birth date that is not YYYY-MM-DD', async () => {
     await expect(saveProfile({ ...profile, birthDate: '06/15/1991' })).rejects.toThrow()
+  })
+})
+
+describe('seasons', () => {
+  it('lists seasons youngest first', async () => {
+    await saveSeason(late30s)
+    await saveSeason(early30s)
+
+    expect((await listSeasons()).map((s) => s.name)).toEqual(['Early 30s', 'Late 30s'])
+  })
+
+  it('refuses a season that overlaps another, but not itself', async () => {
+    const id = await saveSeason(early30s)
+
+    await expect(saveSeason({ ...late30s, startAge: 34 })).rejects.toThrow(
+      'It overlaps Early 30s (30 to 34)',
+    )
+    await saveSeason({ ...early30s, endAge: 33 }, id)
+    expect(await listSeasons()).toMatchObject([{ startAge: 30, endAge: 33 }])
+  })
+
+  it('adds several seasons, all or none', async () => {
+    await expect(addSeasons([early30s, { ...late30s, startAge: 32 }])).rejects.toThrow()
+    expect(await listSeasons()).toEqual([])
+
+    await addSeasons([early30s, late30s])
+    expect(await listSeasons()).toHaveLength(2)
+  })
+
+  it('moves its experiences to someday when deleted', async () => {
+    const seasonId = await saveSeason(early30s)
+    const other = await saveSeason(late30s)
+    await saveExperience({ ...trip, startAge: null, endAge: null, seasonId })
+    await tick()
+    await saveExperience({ ...trip, startAge: null, endAge: null, seasonId: other })
+
+    await deleteSeason(seasonId)
+
+    expect(await listSeasons()).toMatchObject([{ id: other }])
+    expect((await listExperiences()).map((e) => e.seasonId)).toEqual([null, other])
+  })
+})
+
+describe('experiences', () => {
+  it('saves one in a season, at ages, or for someday', async () => {
+    const seasonId = await saveSeason(early30s)
+    await saveExperience({ ...trip, startAge: null, endAge: null, seasonId })
+    await tick()
+    await saveExperience({ ...trip, recurrence: 'yearly', startAge: 40, endAge: 49 })
+    const someday = await saveExperience({ ...trip, startAge: null, endAge: null })
+    await deleteExperience(someday)
+
+    expect(
+      (await listExperiences()).map(({ seasonId, startAge, endAge }) => ({
+        seasonId,
+        startAge,
+        endAge,
+      })),
+    ).toEqual([
+      { seasonId, startAge: null, endAge: null },
+      { seasonId: null, startAge: 40, endAge: 49 },
+    ])
+  })
+
+  it('checks when it happens', async () => {
+    const seasonId = await saveSeason(early30s)
+
+    await expect(saveExperience({ ...trip, seasonId })).rejects.toThrow(
+      'Pick a season or ages, not both',
+    )
+    await expect(saveExperience({ ...trip, endAge: null })).rejects.toThrow(
+      'Give both ages, or neither',
+    )
+    await expect(saveExperience({ ...trip, endAge: 40 })).rejects.toThrow(
+      'A one-off happens at one age',
+    )
+    await expect(
+      saveExperience({ ...trip, recurrence: 'yearly', startAge: 40, endAge: 39 }),
+    ).rejects.toThrow('Start age must be at or before end age')
+    await expect(
+      saveExperience({ ...trip, startAge: null, endAge: null, seasonId: crypto.randomUUID() }),
+    ).rejects.toThrow('That season no longer exists')
+    expect(await listExperiences()).toEqual([])
+  })
+
+  it('takes a rating only once done, and keeps intensity and rating from 1 to 5', async () => {
+    await expect(saveExperience({ ...trip, rating: 4 })).rejects.toThrow("Rate it once it's done")
+    await expect(saveExperience({ ...trip, intensity: 6 })).rejects.toThrow()
+    await expect(saveExperience({ ...trip, status: 'done', rating: 0 })).rejects.toThrow()
+
+    await saveExperience({ ...trip, status: 'done', rating: 5, people: '  Ana  ' })
+    expect(await listExperiences()).toMatchObject([{ rating: 5, people: 'Ana' }])
   })
 })
 

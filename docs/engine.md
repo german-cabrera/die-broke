@@ -30,6 +30,7 @@ impactOf(plan, experienceId) // the plan with and without one experience
 - **What you live on:** nothing to enter while you work. It's the take-home pay your savings leave, paycheck deductions like health insurance included.
 - **Retirement spending:** what you'll live on each year once retired. Leave it out to keep living on what you did in your last working year.
 - **Other costs:** only things outside what you live on, like college or a car. They're paid on top, from your accounts.
+- **Experiences:** paid on top too, in today's dollars, in the years they happen. One placed in a season, rather than at an age, counts in the season's middle year (the earlier of two), or every year of it if it's yearly. Experiences for someday, or already done, aren't counted. `experienceYears` in `src/data` does this, for the projection and the chart alike.
 
 A rate measured during your working years overstates tax in retirement. The standard deduction covers more of a smaller income, and FICA doesn't apply to pensions or Social Security. So until the engine models taxes properly, retirement results lean slightly conservative.
 

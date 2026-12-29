@@ -10,10 +10,11 @@ const age = z.number().int().min(0).max(120)
 const ageRange = { startAge: age, endAge: age }
 /** Like ageRange, but a null endAge means until you retire. */
 const untilRetirementRange = { startAge: age, endAge: age.nullable() }
+const agesOutOfOrder = 'Start age must be at or before end age'
 const agesInOrder = {
   check: (value: { startAge: number; endAge: number | null }) =>
     value.endAge === null || value.startAge <= value.endAge,
-  message: { message: 'Start age must be at or before end age', path: ['endAge'] },
+  message: { message: agesOutOfOrder, path: ['endAge'] },
 }
 
 /** Fields the data layer adds to every record (see README, "Architecture rules"). */
@@ -26,16 +27,71 @@ const baseFields = {
   updatedAt: z.iso.datetime(),
 }
 
-// Experiences. The README's other fields (bucket, recurrence, intensity,
-// people, priority, status, rating) arrive with milestone 4.
+// Seasons: stretches of life, such as your early 30s, that experiences are
+// planned in (the book's time buckets). They can't overlap; that check
+// needs the other seasons, so it's in seasons.ts.
+const seasonFields = { name, ...ageRange }
+export const seasonInputSchema = z
+  .object(seasonFields)
+  .refine(agesInOrder.check, agesInOrder.message)
+export const seasonSchema = z
+  .object({ ...baseFields, ...seasonFields })
+  .refine(agesInOrder.check, agesInOrder.message)
+export type SeasonInput = z.infer<typeof seasonInputSchema>
+export type Season = z.infer<typeof seasonSchema>
+
+// Experiences.
+export const experienceRecurrences = ['once', 'yearly'] as const
+export const experiencePriorities = ['must', 'want', 'maybe'] as const
+export const experienceStatuses = ['idea', 'planned', 'booked', 'done'] as const
+const oneToFive = z.number().int().min(1).max(5)
 const experienceFields = {
   title: name,
+  /** In today's dollars: the whole cost if once, each year's if yearly. */
   costCents: cents,
-  /** The age you'd like to do it at, if you've picked one. */
-  targetAge: age.nullable(),
+  recurrence: z.enum(experienceRecurrences),
+  /**
+   * When it happens is one of: a season (seasonId), ages (startAge through
+   * endAge, the same age if once), or neither, for someday.
+   */
+  seasonId: z.string().min(1).nullable(),
+  startAge: age.nullable(),
+  endAge: age.nullable(),
+  /** How physically demanding: 1 is easy, 5 is extreme. */
+  intensity: oneToFive,
+  /** Who it's with; empty when it's no one in particular. */
+  people: z.string().trim().max(200),
+  priority: z.enum(experiencePriorities),
+  status: z.enum(experienceStatuses),
+  /** How it was, from 1 to 5, once it's done. */
+  rating: oneToFive.nullable(),
 }
-export const experienceInputSchema = z.object(experienceFields)
-export const experienceSchema = z.object({ ...baseFields, ...experienceFields })
+type ExperienceFields = z.infer<z.ZodObject<typeof experienceFields>>
+/** The rules between an experience's fields, reported on the field to fix. */
+function checkExperience(value: ExperienceFields, ctx: z.RefinementCtx) {
+  const issue = (path: keyof ExperienceFields, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [path], message })
+  const { seasonId, startAge, endAge } = value
+  if (seasonId !== null && (startAge !== null || endAge !== null)) {
+    issue('seasonId', 'Pick a season or ages, not both')
+  }
+  if ((startAge === null) !== (endAge === null)) {
+    issue('endAge', 'Give both ages, or neither')
+  } else if (startAge !== null && endAge !== null) {
+    if (value.recurrence === 'once' && startAge !== endAge) {
+      issue('endAge', 'A one-off happens at one age')
+    } else if (startAge > endAge) {
+      issue('endAge', agesOutOfOrder)
+    }
+  }
+  if (value.rating !== null && value.status !== 'done') {
+    issue('rating', "Rate it once it's done")
+  }
+}
+export const experienceInputSchema = z.object(experienceFields).superRefine(checkExperience)
+export const experienceSchema = z
+  .object({ ...baseFields, ...experienceFields })
+  .superRefine(checkExperience)
 export type ExperienceInput = z.infer<typeof experienceInputSchema>
 export type Experience = z.infer<typeof experienceSchema>
 
@@ -64,6 +120,13 @@ const retirementFields = {
   /** What you live on each year once retired; null keeps what you lived on just before. */
   retirementSpendingCents: cents.nullable(),
 }
+const energyFields = {
+  /**
+   * The last age of your high-energy years: physical experiences planned
+   * after it get a warning.
+   */
+  highEnergyEndAge: age,
+}
 const retiresInPlan = {
   check: (value: { retirementAge: number; endAge: number }) => value.retirementAge <= value.endAge,
   message: { message: 'Retire at or before the end of your plan', path: ['retirementAge'] },
@@ -72,10 +135,10 @@ export const aboutYouInputSchema = z.object(aboutYouFields)
 export const retirementInputSchema = z.object(retirementFields)
 /** A whole profile, checked on every save whichever part changed. */
 export const profileInputSchema = z
-  .object({ ...aboutYouFields, ...retirementFields })
+  .object({ ...aboutYouFields, ...retirementFields, ...energyFields })
   .refine(retiresInPlan.check, retiresInPlan.message)
 export const profileSchema = z
-  .object({ ...baseFields, ...aboutYouFields, ...retirementFields })
+  .object({ ...baseFields, ...aboutYouFields, ...retirementFields, ...energyFields })
   .refine(retiresInPlan.check, retiresInPlan.message)
 export type AboutYouInput = z.infer<typeof aboutYouInputSchema>
 export type RetirementInput = z.infer<typeof retirementInputSchema>
