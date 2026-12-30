@@ -106,7 +106,8 @@ export function KpiBanner({
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t
 
-function KpiTile({
+/** One headline number, with how far it moved since `before`, opening into its details when there are some. */
+export function KpiTile({
   kpi,
   before,
   details,
