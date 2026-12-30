@@ -3,15 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { RadioSwitch } from '@/components/radio-switch'
 import { Button } from '@/components/ui/button'
 import { useExperiences, usePlan, useSeasons } from '@/data'
-import {
-  inFutureDollars,
-  retirementNeed,
-  runProjection,
-  spendableInRetirement,
-  toFutureCents,
-  type Plan,
-  type Projection,
-} from '@/engine'
+import { toFutureCents, type Plan, type Projection } from '@/engine'
 import { formatCents, formatCentsCompact } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 
@@ -20,36 +12,16 @@ import { ClimbChart, type Ghost } from './climb-chart'
 import { shownAt, type Dollars } from './dollars'
 import { EditPanel } from './edit-panel'
 import { KpiBanner } from './kpi-banner'
-import { kpiDetails } from './kpi-details'
-import { describeChanges, planKpis } from './kpis'
+import { describeChanges } from './kpis'
 import { PlanForms } from './plan-forms'
 import { TaxBreakdown } from './tax-breakdown'
+import { usePlanView } from './use-plan-view'
 import { YearTable } from './year-table'
 
 const dollarsOptions: { value: Dollars; label: string }[] = [
   { value: 'today', label: "Today's dollars" },
   { value: 'future', label: 'Future dollars' },
 ]
-
-/**
- * A plan's projection, in today's dollars and in each year's own, your
- * number and the headline numbers. The searches run the projection about a
- * hundred times, so only when the plan changes.
- */
-function usePlanView(plan: Plan | null | undefined, thisYear: number) {
-  return useMemo(() => {
-    if (!plan) return null
-    const projection = runProjection(plan)
-    const shown = inFutureDollars(projection, plan)
-    const need = retirementNeed(plan)
-    const todayCents = projection.rows[0].startCents
-    const couldSpendCents = spendableInRetirement(plan)
-    const inputs = { plan, projection, shown, need, couldSpendCents, thisYear }
-    const kpis = planKpis({ ...inputs, todayCents })
-    const details = kpiDetails(inputs)
-    return { plan, projection, shown, need, todayCents, kpis, details }
-  }, [plan, thisYear])
-}
 
 /**
  * The plan page, built around one question: do I have enough? The banner
