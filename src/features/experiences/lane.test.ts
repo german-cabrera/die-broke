@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Experience, Season } from '@/data'
 
-import { laneItems, laneSeasons, packRows } from './lane'
+import { laneColumns, laneItems, type LaneItem } from './lane'
 
 const stamps = {
   userId: 'local',
@@ -69,29 +69,42 @@ describe('laneItems', () => {
   })
 })
 
-describe('laneSeasons', () => {
-  it('keeps the seasons in the ages shown, youngest first, cut to them', () => {
-    expect(
-      laneSeasons(seasons, { fromAge: 32, toAge: 37 }).map((s) => [
-        s.season.id,
-        s.startAge,
-        s.endAge,
-      ]),
-    ).toEqual([
-      ['early30s', 32, 34],
-      ['late30s', 35, 37],
+describe('laneColumns', () => {
+  const item = (title: string, startAge: number): LaneItem => ({
+    id: title,
+    title,
+    startAge,
+    endAge: startAge,
+    approximate: false,
+    done: false,
+  })
+  const shape = (columns: ReturnType<typeof laneColumns>) =>
+    columns.map((c) => [c.key, c.startAge, c.endAge, c.items.map((i) => i.title)])
+
+  it('makes a column of each season, cut to the ages shown, holding what starts in it', () => {
+    const items = [item('Surf', 33), item('Ski', 35), item('Trek', 37)]
+    expect(shape(laneColumns(seasons, items, { fromAge: 32, toAge: 39 }))).toEqual([
+      ['early30s', 32, 34, ['Surf']],
+      ['late30s', 35, 39, ['Ski', 'Trek']],
     ])
   })
-})
 
-describe('packRows', () => {
-  it('puts each span in the first row with room for it', () => {
-    const spans = [
-      { start: 0, end: 50 },
-      { start: 40, end: 60 },
-      { start: 55, end: 70 },
-      { start: 64, end: 80 },
-    ]
-    expect(packRows(spans, 4)).toEqual([0, 1, 0, 1])
+  it('fills the ages between seasons a decade at a time', () => {
+    const items = [item('Cruise', 66)]
+    expect(shape(laneColumns(seasons, items, { fromAge: 38, toAge: 72 }))).toEqual([
+      ['late30s', 38, 39, []],
+      ['gap-40', 40, 49, []],
+      ['gap-50', 50, 59, []],
+      ['gap-60', 60, 69, ['Cruise']],
+      ['gap-70', 70, 72, []],
+    ])
+  })
+
+  it('covers every age when there are no seasons', () => {
+    expect(shape(laneColumns([], [], { fromAge: 47, toAge: 61 }))).toEqual([
+      ['gap-47', 47, 49, []],
+      ['gap-50', 50, 59, []],
+      ['gap-60', 60, 61, []],
+    ])
   })
 })

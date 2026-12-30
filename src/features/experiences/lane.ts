@@ -46,29 +46,50 @@ export function laneItems(
     .sort((a, b) => a.startAge - b.startAge || a.title.localeCompare(b.title))
 }
 
-/** The seasons that overlap the ages shown, youngest first, cut to them. */
-export function laneSeasons(seasons: Season[], { fromAge, toAge }: Ages) {
-  return [...seasons]
-    .filter((s) => s.endAge >= fromAge && s.startAge <= toAge)
-    .sort((a, b) => a.startAge - b.startAge)
-    .map((season) => ({
-      season,
-      startAge: Math.max(season.startAge, fromAge),
-      endAge: Math.min(season.endAge, toAge),
-    }))
+/** A stretch of the timeline's lane: a season, or ages between seasons. */
+export interface LaneColumn {
+  /** The season's id, or "gap-" and the first age. */
+  key: string
+  season: Season | null
+  startAge: number
+  endAge: number
+  /** The experiences that start in it, oldest first. */
+  items: LaneItem[]
 }
 
 /**
- * Puts each span in the first row where it fits after the last span there,
- * at least `gap` apart, so none overlap. Spans go in the order given, and
- * the result is each one's row, from 0.
+ * Splits the ages shown into columns: each season, cut to those ages, and
+ * the ages no season covers, a decade at a time. Every experience goes in
+ * the column its first age is in, so each column lists what starts in it.
  */
-export function packRows(spans: { start: number; end: number }[], gap: number): number[] {
-  const rowEnds: number[] = []
-  return spans.map(({ start, end }) => {
-    let row = rowEnds.findIndex((rowEnd) => rowEnd + gap <= start)
-    if (row === -1) row = rowEnds.push(end) - 1
-    else rowEnds[row] = end
-    return row
-  })
+export function laneColumns(
+  seasons: Season[],
+  items: LaneItem[],
+  { fromAge, toAge }: Ages,
+): LaneColumn[] {
+  const sorted = [...seasons]
+    .filter((s) => s.endAge >= fromAge && s.startAge <= toAge)
+    .sort((a, b) => a.startAge - b.startAge)
+  const columns: Omit<LaneColumn, 'items'>[] = []
+  const gap = (from: number, to: number) => {
+    for (let start = from; start <= to; start = Math.floor(start / 10) * 10 + 10) {
+      const end = Math.min(to, Math.floor(start / 10) * 10 + 9)
+      columns.push({ key: `gap-${start}`, season: null, startAge: start, endAge: end })
+    }
+  }
+  let age = fromAge
+  for (const season of sorted) {
+    const startAge = Math.max(season.startAge, fromAge)
+    if (startAge > age) gap(age, startAge - 1)
+    const endAge = Math.min(season.endAge, toAge)
+    columns.push({ key: season.id, season, startAge, endAge })
+    age = endAge + 1
+  }
+  if (age <= toAge) gap(age, toAge)
+  return columns.map((column) => ({
+    ...column,
+    items: items.filter(
+      (item) => column.startAge <= item.startAge && item.startAge <= column.endAge,
+    ),
+  }))
 }

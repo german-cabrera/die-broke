@@ -84,7 +84,7 @@ export function LifePage() {
             selectedId={selected?.id ?? null}
             onSelect={setSelectedId}
             without={impact?.withoutCents ?? null}
-            onShowSeason={(id) => scrollTo(`season-${id}`, 'start')}
+            onShowGroup={(key) => scrollTo(`group-${key}`, 'start')}
             thisYear={thisYear}
           />
           <ExperienceImpact

@@ -160,9 +160,9 @@ function GroupSection({
   }
 
   return (
-    // The timeline links each season here, by its id.
+    // The timeline links each group here: a season by its id, or "other".
     <section
-      id={season ? `season-${season.id}` : undefined}
+      id={`group-${group.key}`}
       aria-labelledby={headingId}
       className="grid scroll-mt-28 gap-1"
     >
