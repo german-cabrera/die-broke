@@ -118,7 +118,10 @@ export function describeExperience(
     when = `${yearly ? `${cost} a year` : cost}, someday`
   }
   if (plan && ages && !yearly && ages.startAge > plan.startAge && experience.status !== 'done') {
-    when += ` (about ${formatCents(toFutureCents(experience.costCents, ages.startAge, plan))} then)`
+    // To the dollar: a guess decades out has no use for cents.
+    const thenCents =
+      Math.round(toFutureCents(experience.costCents, ages.startAge, plan) / 100) * 100
+    when += ` (about ${formatCents(thenCents)} then)`
   }
 
   const status =

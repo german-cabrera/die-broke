@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -13,23 +13,21 @@ import {
   deleteExperience,
   deleteSeason,
   experienceYears,
-  useExperiences,
-  usePlan,
-  useSeasons,
   type Experience,
   type Season,
 } from '@/data'
 import type { Plan } from '@/engine'
 import { formatCents } from '@/lib/money'
+import { cn } from '@/lib/utils'
 
 import { ExperienceForm } from './experience-form'
 import type { NewExperience } from './form-schema'
-import { describeExperience, groupExperiences, type ExperienceGroup } from './groups'
+import { describeExperience, groupExperiences, placedAges, type ExperienceGroup } from './groups'
 import { SeasonForm } from './season-form'
 import { SeasonSuggestion } from './season-suggestion'
 
 /** What's open: one form, or a delete waiting to be confirmed, at a time. */
-type Editing =
+export type Editing =
   | { kind: 'experience'; id: string }
   | { kind: 'newExperience'; group: string; start: NewExperience }
   | { kind: 'season'; id: string }
@@ -37,19 +35,30 @@ type Editing =
   | { kind: 'deleteSeason'; id: string }
   | null
 
+/** The list's state and what it can ask the page to do. */
+interface Selection {
+  editing: Editing
+  setEditing: (editing: Editing) => void
+  /** The experience shown on the timeline. */
+  selectedId: string | null
+  /** Shows an experience on the timeline. */
+  onShow: (id: string) => void
+}
+
+interface ExperienceListProps extends Selection {
+  plan: Plan | null
+  seasons: Season[]
+  experiences: Experience[]
+}
+
 /**
  * Your experiences, planned in the seasons of your life: each season with
  * what's in it, then experiences outside every season, then someday.
+ * Seasons and experiences are added, edited and deleted here.
  */
-export function ExperiencesPage() {
-  const plan = usePlan()
-  const seasons = useSeasons()
-  const experiences = useExperiences()
-  const [editing, setEditing] = useState<Editing>(null)
+export function ExperienceList({ plan, seasons, experiences, ...selection }: ExperienceListProps) {
+  const { editing, setEditing } = selection
   const close = () => setEditing(null)
-
-  if (seasons === undefined || experiences === undefined || plan === undefined) return null
-
   const groups = groupExperiences(experiences, seasons)
   const counted = experiences.reduce((sum, e) => {
     const years = experienceYears(e, seasons)
@@ -80,7 +89,11 @@ export function ExperiencesPage() {
         )}
       </CardHeader>
       <CardContent className="grid gap-6">
-        {editing?.kind === 'newSeason' && <SeasonForm onDone={close} />}
+        {editing?.kind === 'newSeason' && (
+          <div className="max-w-2xl">
+            <SeasonForm onDone={close} />
+          </div>
+        )}
         {seasons.length === 0 && editing?.kind !== 'newSeason' && (
           <SeasonSuggestion
             ages={plan && { current: plan.startAge, end: plan.endAge }}
@@ -93,12 +106,13 @@ export function ExperiencesPage() {
             group={group}
             seasons={seasons}
             plan={plan}
-            editing={editing}
-            setEditing={setEditing}
+            {...selection}
           />
         ))}
         {editing?.kind === 'newExperience' && editing.group === 'anywhere' ? (
-          <ExperienceForm start={editing.start} seasons={seasons} onDone={close} />
+          <div className="max-w-2xl">
+            <ExperienceForm start={editing.start} seasons={seasons} onDone={close} />
+          </div>
         ) : (
           <Button
             variant="outline"
@@ -115,16 +129,22 @@ export function ExperiencesPage() {
   )
 }
 
-interface GroupSectionProps {
+interface GroupSectionProps extends Selection {
   group: ExperienceGroup
   seasons: Season[]
   plan: Plan | null
-  editing: Editing
-  setEditing: (editing: Editing) => void
 }
 
 /** One season, or "Not in a season" or "Someday", with its experiences. */
-function GroupSection({ group, seasons, plan, editing, setEditing }: GroupSectionProps) {
+function GroupSection({
+  group,
+  seasons,
+  plan,
+  editing,
+  setEditing,
+  selectedId,
+  onShow,
+}: GroupSectionProps) {
   const headingId = useId()
   const close = () => setEditing(null)
   const { season } = group
@@ -140,9 +160,16 @@ function GroupSection({ group, seasons, plan, editing, setEditing }: GroupSectio
   }
 
   return (
-    <section aria-labelledby={headingId} className="grid gap-1">
+    // The timeline links each group here: a season by its id, or "other".
+    <section
+      id={`group-${group.key}`}
+      aria-labelledby={headingId}
+      className="grid scroll-mt-28 gap-1"
+    >
       {season && editing?.kind === 'season' && editing.id === season.id ? (
-        <SeasonForm season={season} onDone={close} />
+        <div className="max-w-2xl">
+          <SeasonForm season={season} onDone={close} />
+        </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-2">
           <div className="min-w-0">
@@ -218,8 +245,14 @@ function GroupSection({ group, seasons, plan, editing, setEditing }: GroupSectio
         <ul className="divide-y">
           {group.experiences.map((experience) =>
             editing?.kind === 'experience' && editing.id === experience.id ? (
-              <li key={experience.id} className="py-3">
-                <ExperienceForm experience={experience} seasons={seasons} onDone={close} />
+              <li
+                key={experience.id}
+                id={`experience-${experience.id}`}
+                className="scroll-mt-28 py-3"
+              >
+                <div className="max-w-2xl">
+                  <ExperienceForm experience={experience} seasons={seasons} onDone={close} />
+                </div>
               </li>
             ) : (
               <ExperienceRow
@@ -227,6 +260,10 @@ function GroupSection({ group, seasons, plan, editing, setEditing }: GroupSectio
                 experience={experience}
                 seasons={seasons}
                 plan={plan}
+                selected={experience.id === selectedId}
+                onShow={
+                  plan && placedAges(experience, seasons) ? () => onShow(experience.id) : undefined
+                }
                 onEdit={() => setEditing({ kind: 'experience', id: experience.id })}
               />
             ),
@@ -234,7 +271,7 @@ function GroupSection({ group, seasons, plan, editing, setEditing }: GroupSectio
         </ul>
       )}
       {season && editing?.kind === 'newExperience' && editing.group === group.key && (
-        <div className="py-3">
+        <div className="max-w-2xl py-3">
           <ExperienceForm start={editing.start} seasons={seasons} onDone={close} />
         </div>
       )}
@@ -254,15 +291,44 @@ interface ExperienceRowProps {
   experience: Experience
   seasons: Season[]
   plan: Plan | null
+  /** Shown on the timeline. */
+  selected: boolean
+  /** Shows it on the timeline; left out when it isn't on it. */
+  onShow?: () => void
   onEdit: () => void
 }
 
-function ExperienceRow({ experience, seasons, plan, onEdit }: ExperienceRowProps) {
+function ExperienceRow({
+  experience,
+  seasons,
+  plan,
+  selected,
+  onShow,
+  onEdit,
+}: ExperienceRowProps) {
   const { when, details } = describeExperience(experience, seasons, plan)
   return (
-    <li className="flex items-center justify-between gap-4 py-2">
+    <li
+      id={`experience-${experience.id}`}
+      className={cn(
+        '-mx-2 flex scroll-mt-28 items-center justify-between gap-4 rounded-md px-2 py-2',
+        selected && 'bg-muted/60',
+      )}
+    >
       <div className="min-w-0">
-        <p className="truncate font-medium">{experience.title}</p>
+        {onShow ? (
+          <button
+            type="button"
+            className="max-w-full truncate text-left font-medium underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+            aria-label={`Show ${experience.title} on the timeline`}
+            aria-pressed={selected}
+            onClick={onShow}
+          >
+            {experience.title}
+          </button>
+        ) : (
+          <p className="truncate font-medium">{experience.title}</p>
+        )}
         <p className="text-sm text-muted-foreground">{when}</p>
         <p className="text-xs text-muted-foreground">{details}</p>
       </div>

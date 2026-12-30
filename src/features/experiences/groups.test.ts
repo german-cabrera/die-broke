@@ -98,6 +98,8 @@ describe('describeExperience', () => {
     )
     expect(at({})).toBe('$1,000, someday')
     expect(at({ startAge: 30, endAge: 30 })).toBe('$1,000 at 30')
+    // $1,000 grown 10% a year for 5 years is $1,610.51: shown to the dollar.
+    expect(at({ startAge: 35, endAge: 35 })).toBe('$1,000 at 35 (about $1,611 then)')
   })
 
   it('lists intensity, who, priority and status, with the rating once done', () => {
