@@ -3,8 +3,12 @@ import { KpiTile } from '@/features/plan/kpi-banner'
 import type { KpiDetails } from '@/features/plan/kpi-details'
 import { describeChanges, kpiChange, type Kpi } from '@/features/plan/kpis'
 
-/** The plan's numbers an experience moves. */
-const shownKeys = ['need', 'onPace', 'couldSpend', 'ending']
+/**
+ * The plan's numbers an experience moves, all measured when you retire.
+ * Not what's left at the end: decades of growth make any change look huge
+ * there.
+ */
+const shownKeys = ['need', 'onPace', 'couldSpend']
 
 interface LifeNumbersProps {
   kpis: Kpi[]

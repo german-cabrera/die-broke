@@ -27,18 +27,39 @@ function plan(overrides: Partial<Plan> = {}): Plan {
 }
 
 describe('lifeImpact', () => {
-  it('compares the plan with and without the experience', () => {
+  it('measures one before retirement by what you retire with', () => {
     expect(lifeImpact(plan(), 'trip')).toEqual({
       withoutCents: [100_000_00, 100_000_00, 70_000_00, 40_000_00],
       paidCents: 5_000_00,
-      endingCents: 5_000_00,
       retireCents: 5_000_00,
+      timesPrice: 1,
+      numberCents: null,
       // A quarter of a year's take-home pay.
       weeksOfWork: 13,
     })
   })
 
-  it('counts a yearly experience every year, and the growth it gives up', () => {
+  it('measures one once retired by how much more you need', () => {
+    const impact = lifeImpact(
+      plan({ experiences: [{ id: 'trip', yearlyCents: 5_000_00, startAge: 43, endAge: 43 }] }),
+      'trip',
+    )
+    expect(impact).toMatchObject({ retireCents: null, timesPrice: null, numberCents: 5_000_00 })
+  })
+
+  it('measures one that spans retirement both ways', () => {
+    const impact = lifeImpact(
+      plan({ experiences: [{ id: 'trip', yearlyCents: 5_000_00, startAge: 41, endAge: 42 }] }),
+      'trip',
+    )
+    expect(impact).toMatchObject({
+      paidCents: 10_000_00,
+      retireCents: 5_000_00,
+      numberCents: 5_000_00,
+    })
+  })
+
+  it('counts the growth the money gives up by retirement', () => {
     const impact = lifeImpact(
       plan({
         accounts: [{ id: 'cash', type: 'cash', balanceCents: 100_000_00, expectedReturn: 0.1 }],
@@ -47,20 +68,27 @@ describe('lifeImpact', () => {
       'trip',
     )
     expect(impact?.paidCents).toBe(2_000_00)
-    expect(impact?.endingCents).toBeGreaterThan(2_000_00)
+    expect(impact?.retireCents).toBeGreaterThan(2_000_00)
+    expect(impact?.timesPrice).toBeGreaterThan(1)
   })
 
-  it("shows balances in each year's own dollars", () => {
-    const inflated = lifeImpact(plan({ inflationRate: 0.1 }), 'trip')
-    const flat = lifeImpact(plan(), 'trip')
-    expect(inflated?.endingCents).toBeGreaterThan(flat?.endingCents ?? 0)
-    expect(inflated?.paidCents).toBe(5_000_00)
+  it("shows what you retire with in that year's dollars", () => {
+    // A 10% return before 10% inflation earns nothing after it.
+    const impact = lifeImpact(
+      plan({
+        inflationRate: 0.1,
+        accounts: [{ id: 'cash', type: 'cash', balanceCents: 100_000_00, expectedReturn: 0.1 }],
+      }),
+      'trip',
+    )
+    expect(impact?.retireCents).toBeCloseTo(6_050_00, -1)
+    expect(impact?.timesPrice).toBeCloseTo(1)
+    expect(impact?.paidCents).toBe(5_000_00)
   })
 
-  it('leaves out what does not apply', () => {
+  it('leaves out work and what you retire with once you are retired', () => {
     const retired = lifeImpact(plan({ retirementAge: 40, incomes: [] }), 'trip')
-    expect(retired?.retireCents).toBeNull()
-    expect(retired?.weeksOfWork).toBeNull()
+    expect(retired).toMatchObject({ retireCents: null, numberCents: 5_000_00, weeksOfWork: null })
   })
 
   it('is null for an experience the plan does not count', () => {

@@ -1,25 +1,45 @@
-import { inFutureDollars, runProjection, type Plan } from '@/engine'
+import {
+  inFutureDollars,
+  inflationFactor,
+  retirementNeed,
+  runProjection,
+  toFutureCents,
+  type Plan,
+} from '@/engine'
 
-/** What one experience does to your money over your life. */
+/** What one experience does to your money, measured when you retire. */
 export interface LifeImpact {
   /** Each year's balance without it, in that year's own dollars, a row per age. */
   withoutCents: number[]
   /** What you pay for it in all, every year it's counted, in today's dollars. */
   paidCents: number
   /**
-   * How much less is left at the end of your plan, in that year's dollars.
-   * More than you pay: the money would otherwise have kept growing.
+   * How much less you retire with, in the dollars of that year: what it
+   * costs you plus the growth that money would have earned by then. null
+   * when none of it comes before you retire.
    */
-  endingCents: number
-  /** How much less you retire with, in the dollars of that year; null if you don't retire in the plan's years. */
   retireCents: number | null
+  /**
+   * retireCents as a multiple of what you pay before retiring, both in
+   * today's dollars: how much the growth adds. null with retireCents.
+   */
+  timesPrice: number | null
+  /**
+   * How much more your number is, the least you need when you retire, in
+   * the dollars of that year. null when none of it comes once you're
+   * retired, or when no amount is enough.
+   */
+  numberCents: number | null
   /** What it costs in weeks of your take-home pay today; null when you have no pay. */
   weeksOfWork: number | null
 }
 
 /**
- * Runs the plan with and without one experience and compares them. null
- * for an experience the plan doesn't count: someday, or done.
+ * Runs the plan with and without one experience and compares them when you
+ * retire: what you're on pace for, for what comes before, and your number,
+ * for what comes after. Not at the end of your plan: decades of growth
+ * make any cost look huge there, and money left then is money unused.
+ * null for an experience the plan doesn't count: someday, or done.
  *
  * Balances are in each year's own dollars, like the rest of the page; what
  * you pay and earn is in today's.
@@ -27,35 +47,48 @@ export interface LifeImpact {
 export function lifeImpact(plan: Plan, experienceId: string): LifeImpact | null {
   const experience = plan.experiences.find((e) => e.id === experienceId)
   if (!experience) return null
+  const without = { ...plan, experiences: plan.experiences.filter((e) => e.id !== experienceId) }
   const projection = runProjection(plan)
   const withRows = inFutureDollars(projection, plan).rows
-  const withoutRows = inFutureDollars(
-    runProjection({
-      ...plan,
-      experiences: plan.experiences.filter((e) => e.id !== experienceId),
-    }),
-    plan,
-  ).rows
-  const less = (age: number) => {
-    const i = withRows.findIndex((row) => row.age === age)
-    return i === -1 ? null : withoutRows[i].endCents - withRows[i].endCents
+  const withoutRows = inFutureDollars(runProjection(without), plan).rows
+
+  const yearsIn = (from: number, to: number) =>
+    Math.max(0, Math.min(experience.endAge, to) - Math.max(experience.startAge, from) + 1)
+  const paidCents = experience.yearlyCents * yearsIn(plan.startAge, plan.endAge)
+  // Retirement is in the plan when it starts by the plan's last year; you
+  // retire on the balance at the end of your last working year.
+  const retiresInPlan = plan.retirementAge <= plan.endAge
+  const working = plan.retirementAge > plan.startAge
+  const paidBeforeCents = experience.yearlyCents * yearsIn(plan.startAge, plan.retirementAge - 1)
+  const lastWorking = withRows.findIndex((row) => row.age === plan.retirementAge - 1)
+  const retireCents =
+    retiresInPlan && working && paidBeforeCents > 0 && lastWorking !== -1
+      ? withoutRows[lastWorking].endCents - withRows[lastWorking].endCents
+      : null
+  const timesPrice =
+    retireCents === null
+      ? null
+      : retireCents / inflationFactor(plan.retirementAge, plan) / paidBeforeCents
+
+  const paidAfter = yearsIn(Math.max(plan.retirementAge, plan.startAge), plan.endAge) > 0
+  let numberCents: number | null = null
+  if (retiresInPlan && paidAfter) {
+    const [need, needWithout] = [retirementNeed(plan), retirementNeed(without)]
+    if (need.cents !== null && needWithout.cents !== null) {
+      numberCents = toFutureCents(need.cents - needWithout.cents, need.age, plan)
+    }
   }
 
-  const years =
-    Math.min(experience.endAge, plan.endAge) - Math.max(experience.startAge, plan.startAge) + 1
-  const paidCents = experience.yearlyCents * Math.max(years, 0)
-  // You retire on the balance at the end of your last working year.
-  const retires = plan.retirementAge > plan.startAge && plan.retirementAge <= plan.endAge
   const [first] = projection.rows
   const takeHomeCents = first.incomeCents - first.preTaxContributionsCents - first.incomeTaxCents
-  const working = plan.startAge < plan.retirementAge && takeHomeCents > 0
 
   return {
     withoutCents: withoutRows.map((row) => row.endCents),
     paidCents,
-    endingCents: less(plan.endAge) ?? 0,
-    retireCents: retires ? less(plan.retirementAge - 1) : null,
-    weeksOfWork: working ? (paidCents / takeHomeCents) * 52 : null,
+    retireCents,
+    timesPrice,
+    numberCents,
+    weeksOfWork: working && takeHomeCents > 0 ? (paidCents / takeHomeCents) * 52 : null,
   }
 }
 
