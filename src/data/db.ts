@@ -2,7 +2,7 @@ import { Dexie, type Table } from 'dexie'
 
 import type { Account, Contribution, Experience, Income, Profile, Spending } from './schemas'
 
-/** Owner of every record until there are user accounts (milestone 7). */
+/** Owner of every record until there are user accounts (milestone 6). */
 export const LOCAL_USER_ID = 'local'
 
 /**
