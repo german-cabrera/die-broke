@@ -13,6 +13,8 @@ import { shownAt, type Dollars } from './dollars'
 import { EditPanel } from './edit-panel'
 import { KpiBanner } from './kpi-banner'
 import { describeChanges } from './kpis'
+import { planLevers } from './levers'
+import { LeversCard } from './levers-card'
 import { PlanForms } from './plan-forms'
 import { TaxBreakdown } from './tax-breakdown'
 import { usePlanView } from './use-plan-view'
@@ -75,6 +77,8 @@ export function PlanPage() {
       label: retiredAlready ? 'Just enough' : `Just enough to retire at ${now.need.age}`,
     }
   }, [now])
+  // A few hundred projections, about 10 ms: only when the plan changes.
+  const levers = useMemo(() => (now ? planLevers(now.plan, now.projection) : null), [now])
   const tableRows = useMemo(
     () => (tableDollars === 'future' ? now?.shown.rows : now?.projection.rows),
     [now, tableDollars],
@@ -158,6 +162,7 @@ export function PlanPage() {
               }
             />
           </section>
+          {levers && <LeversCard levers={levers} />}
           <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
             <YearTable
               plan={now.plan}

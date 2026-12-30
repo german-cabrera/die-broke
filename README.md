@@ -6,7 +6,7 @@ A personal planner for money and experiences. It shows how the things you want t
 
 Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book or its author.
 
-**Status:** milestones 1 to 3 of 8 done. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. The plan itself opens in a panel, and each edit shows how far it moved the numbers. The Life tab puts your whole life on one timeline: your money from now to the end of your plan, and below it the seasons of your life, 5 years at a time until 50 and a decade after, suggested from your age, with your experiences placed in them. Each experience has its cost, once or every year, how physical it is, who it's with, its priority and status, and a rating once it's done. Pick one to see your money without it and what it does to your retirement: how much less you'd retire with, or how much more you'd need, and how many weeks of work it takes. Your plan's numbers stay pinned above, and each change shows how far it moved them. Next up: window alerts. See [Roadmap](#roadmap).
+**Status:** milestones 1 to 3 of 9 done. You can enter your plan (about you, accounts, income, savings, retirement and other costs) and your experiences, all saved in your browser. What you live on is worked out from your income and savings, so there are no expenses to list, and a paycheck view shows how: gross pay, 401(k) savings, taxes, take-home pay, other savings. Returns and raises are entered before inflation, the way they're quoted, with typical returns filled in. The plan is a dashboard built around your number: what you need when you retire, next to what you're on pace for, what you could spend a month once retired, and what's left at the end, each opening into its details in today's dollars and the dollars of its year. Balances are shown in each year's own dollars, as your statements will show them; spending is in today's dollars, and the retirement form shows what it will cost then. A chart you can move along year by year draws the climb to your number: your balance split into what you have, what you save and what it grows, with milestones on the way, and retirement at a glance beside it, on a scale of its own. A card shows how each year adds up, and a year-by-year table below has every number behind the chart. What moves your plan shows what you could spend a month once retired if you retired a couple of years sooner or later, the earliest you could retire on what you plan to spend, and what returns a point lower or higher, or saving a little more, would change. The plan itself opens in a panel, and each edit shows how far it moved the numbers. The Life tab puts your whole life on one timeline: your money from now to the end of your plan, and below it the seasons of your life, 5 years at a time until 50 and a decade after, suggested from your age, with your experiences placed in them. Each experience has its cost, once or every year, how physical it is, who it's with, its priority and status, and a rating once it's done. Pick one to see your money without it and what it does to your retirement: how much less you'd retire with, or how much more you'd need, and how many weeks of work it takes. Your plan's numbers stay pinned above, and each change shows how far it moved them. Next up: window alerts. See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -22,6 +22,7 @@ Inspired by _Die With Zero_ by Bill Perkins (2020). Not affiliated with the book
 - **Experience cards:** cost, one-off or recurring, target season or age, physical intensity, who it's with, priority, status and rating.
 - **Spend-down projection:** accounts, savings, returns, income, a retirement age and retirement spending, projected to a chosen end age and aiming near zero.
 - **Impact panel:** how each experience changes your net-worth peak, retirement date and ending balance, plus how many hours of work it costs.
+- **What moves your plan:** what retiring a year sooner or later would let you spend, the earliest you could retire on what you plan to spend, and what saving more or returns a point lower or higher would change. It points out the lever that matters most.
 - **Spendable:** how much more you could spend every year, or this year alone, while staying above your safety cushion and reaching your target. It's shown with the return it assumes.
 - **Window alerts:** a season is closing, or a physical experience is drifting past your expected high-energy years.
 - **Leftover-money warning:** money projected to be unspent at death.
@@ -80,6 +81,7 @@ src/
 - **Outputs:** the balance at each age, the peak and its age, the age money runs out (if it does), the first year below the safety cushion (the floor, in code), and the ending balance.
 - **Spendable:** a binary search for the largest extra spending, every year or this year only, that stays above the safety cushion and ends at or above the target. Negative means you'd need to cut.
 - **Your number:** the least you need when you retire, in today's dollars, to stay above the cushion and end at the target, and the most you could spend a year once retired.
+- **Earliest retirement:** the first age you could retire on a given spending and stay on track, tried one age at a time.
 - **Impact of an experience:** the plan run with and without it. The difference in the ending balance includes the growth that money would have earned.
 - **Later:** Monte Carlo in a Web Worker, real tax rules, early-withdrawal penalties, contribution limits and required withdrawals.
 
@@ -102,10 +104,11 @@ The Zod schemas in `src/data/schemas.ts` define every record, and every write is
 - [x] 2. Projection engine, with hand-checked tests
 - [x] 3. Your plan: profile, accounts, income and savings forms, and a plan page built around your number
 - [ ] 4. Seasons, experiences and the life timeline, with what each experience costs you
-- [ ] 5. Spendable, and side-by-side scenarios
-- [ ] 6. Hosting: JSON export and import, Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, deploy to Cloudflare Pages, install on phone
-- [ ] 7. Where you could retire: your number and retirement age in each country
-- [ ] 8. Polish
+- [ ] 5. What moves your plan: retiring sooner or later, saving more, and returns, with the earliest you could retire
+- [ ] 6. Spendable, and side-by-side scenarios
+- [ ] 7. Hosting: JSON export and import, Supabase with login, `src/data` rebuilt on Supabase + TanStack Query, deploy to Cloudflare Pages, install on phone
+- [ ] 8. Where you could retire: your number and retirement age in each country
+- [ ] 9. Polish
 
 **Later**
 

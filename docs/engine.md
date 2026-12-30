@@ -191,6 +191,16 @@ It also returns `path`, the balance at the end of each year with exactly that mu
 
 For example, two retired years at $10,000 with no growth need $20,000, or $25,000 with a $5,000 cushion. At 10% growth, the year's withdrawal comes out over the year, so growth is earned on the start minus half of it: end at 31 = N − $10,000 + (N − $5,000) × 10%, and the same again at 32. Ending at zero or more needs N ≥ $18,223.14. From a 401k at a 20% tax rate, each $10,000 takes $12,500, so you need $25,000.
 
+## Earliest retirement
+
+`earliestRetirementAge` finds the earliest age you could retire on a given yearly spending and stay on track: no year below the cushion, and an ending at or above the target. It tries each age in turn, starting with retiring this year, one projection each, and returns the first that works, or null if none through the end of the plan does. Salaries and savings set to end at retirement stop at the age tried; everything else stays as planned.
+
+The spending is passed in, not left to follow what you lived on before retiring, so every age is measured against the same amount. The plan page passes what you plan to spend, and also asks with returns a point lower or higher, or with a little more saved.
+
+For example, $10,000 in cash with no growth, from 30 to 33, earning $20,000 a year and saving $10,000 of it until retiring. On $10,000 a year, retiring at 31 leaves $20,000 for three years, which falls short, and retiring at 32 leaves $30,000 for two, so the answer is 32. A $15,000 cushion moves it to 33.
+
+Near a tipping point a year makes a large difference. If what you have at retirement is close to what its growth can pay out each year, one more year of saving and growth can tip the balance from slowly shrinking to slowly growing, and decades of compounding turn that into "runs out" against "lasts". The page shows what you could spend at each nearby age, which changes gradually, rather than only whether the money lasts.
+
 ## Impact of an experience
 
 `impactOf` runs the plan with and without one experience:
@@ -233,6 +243,7 @@ With more accounts, give each account its own Start, Flows, Growth and End colum
 - `dollars.ts`: `inFutureDollars`, `inflationFactor`, `toFutureCents`
 - `spendable.ts`: the spendable searches, every year, this year and in retirement
 - `number.ts`: `retirementNeed`, your number
+- `earliest.ts`: `earliestRetirementAge`
 - `impact.ts`: `impactOf`
 - `index.ts`: the public API; import from `@/engine` only
 - `*.test.ts`: tests, with `test/plan.ts` helpers for building plans
