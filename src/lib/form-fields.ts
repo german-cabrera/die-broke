@@ -83,3 +83,22 @@ export const optionalAgeField = z.string().transform((text, ctx) => {
   }
   return age
 })
+
+/**
+ * Parses one field with its schema, reporting any problem on that field.
+ * For forms that check fields only some of the time, such as those of the
+ * option chosen.
+ */
+export function parseField<T>(
+  schema: z.ZodType<T, string>,
+  text: string,
+  path: string,
+  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
+): T | undefined {
+  const result = schema.safeParse(text)
+  if (result.success) return result.data
+  for (const issue of result.error.issues) {
+    ctx.addIssue({ code: 'custom', message: issue.message, path: [path] })
+  }
+  return undefined
+}

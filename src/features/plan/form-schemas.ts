@@ -22,6 +22,7 @@ import {
   dollarsField,
   optionalDollarsField,
   optionalPercentField,
+  parseField,
   percentField,
 } from '@/lib/form-fields'
 import { centsToInput } from '@/lib/money'
@@ -37,21 +38,6 @@ export interface PlanAges {
   current: number
   retirement: number
   end: number
-}
-
-/** Parses one field with its schema, reporting any problem on that field. */
-function parseField<T>(
-  schema: z.ZodType<T, string>,
-  text: string,
-  path: string,
-  ctx: Pick<z.core.$RefinementCtx, 'addIssue'>,
-): T | undefined {
-  const result = schema.safeParse(text)
-  if (result.success) return result.data
-  for (const issue of result.error.issues) {
-    ctx.addIssue({ code: 'custom', message: issue.message, path: [path] })
-  }
-  return undefined
 }
 
 /** An end age, or null when it stops at retirement. undefined if it doesn't parse. */
