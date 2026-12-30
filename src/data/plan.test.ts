@@ -6,7 +6,8 @@ import { db } from './db'
 import { saveExperience } from './experiences'
 import { ageOn, buildPlan, loadPlanRecords, type PlanRecords } from './plan'
 import { saveProfile } from './profile'
-import type { Profile } from './schemas'
+import { saveSeason } from './seasons'
+import type { Experience, ExperienceInput, Profile, Season } from './schemas'
 
 const stamps = {
   userId: 'local',
@@ -25,7 +26,30 @@ const profile: Profile = {
   targetEndingCents: 0,
   taxRate: 0.22,
   inflationRate: 0.03,
+  highEnergyEndAge: 60,
 }
+
+/** A planned one-off with no date yet; fields override. */
+const trip: ExperienceInput = {
+  title: 'Trip',
+  costCents: 600_000,
+  recurrence: 'once',
+  seasonId: null,
+  startAge: null,
+  endAge: null,
+  intensity: 2,
+  people: '',
+  priority: 'want',
+  status: 'planned',
+  rating: null,
+}
+const experience = (id: string, fields: Partial<ExperienceInput>): Experience => ({
+  ...stamps,
+  ...trip,
+  id,
+  ...fields,
+})
+const early40s: Season = { ...stamps, id: 'early40s', name: 'Early 40s', startAge: 40, endAge: 44 }
 
 const records: PlanRecords = {
   profile,
@@ -91,9 +115,18 @@ const records: PlanRecords = {
     },
   ],
   experiences: [
-    { ...stamps, id: 'e1', title: 'Japan', costCents: 600_000, targetAge: 36 },
-    { ...stamps, id: 'e2', title: 'Someday', costCents: 100_000, targetAge: null },
+    experience('e1', { title: 'Japan', startAge: 36, endAge: 36 }),
+    experience('e2', { title: 'Someday', costCents: 100_000, status: 'idea' }),
+    experience('e3', { title: 'Safari', costCents: 1_200_000, seasonId: 'early40s' }),
+    experience('e4', {
+      title: 'Ski week',
+      costCents: 300_000,
+      recurrence: 'yearly',
+      seasonId: 'early40s',
+    }),
+    experience('e5', { title: 'Concert', startAge: 36, endAge: 36, status: 'done', rating: 5 }),
   ],
+  seasons: [early40s],
 }
 
 describe('ageOn', () => {
@@ -146,7 +179,13 @@ describe('buildPlan', () => {
         { id: 'i2', yearlyCents: 2_000_000, startAge: 65, endAge: 95, raiseRate: null },
       ],
       spending: [{ id: 's1', yearlyCents: 2_400_000, startAge: 35, endAge: 95 }],
-      experiences: [{ id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 }],
+      // Someday and done experiences aren't counted; a one-off in a season
+      // counts in its middle year, a yearly one in every year of it.
+      experiences: [
+        { id: 'e1', yearlyCents: 600_000, startAge: 36, endAge: 36 },
+        { id: 'e3', yearlyCents: 1_200_000, startAge: 42, endAge: 42 },
+        { id: 'e4', yearlyCents: 300_000, startAge: 40, endAge: 44 },
+      ],
     })
   })
 
@@ -174,12 +213,14 @@ describe('loadPlanRecords', () => {
       inflationRate: 0.03,
     })
     await saveAccount({ name: 'Cash', type: 'cash', balanceCents: 500_000, expectedReturn: 0 })
-    await saveExperience({ title: 'Japan', costCents: 600_000, targetAge: 36 })
+    const seasonId = await saveSeason({ name: 'Late 30s', startAge: 35, endAge: 39 })
+    await saveExperience({ ...trip, seasonId })
     const loaded = await loadPlanRecords()
 
     expect(loaded.profile).toMatchObject({ birthDate: '1991-06-15' })
     expect(loaded.accounts).toHaveLength(1)
     expect(loaded.experiences).toHaveLength(1)
+    expect(loaded.seasons).toMatchObject([{ id: seasonId }])
     expect(loaded.incomes).toEqual([])
   })
 

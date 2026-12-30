@@ -20,20 +20,28 @@ export function getProfile(): Promise<Profile | undefined> {
   return db.profiles.where('userId').equals(LOCAL_USER_ID).first()
 }
 
+/** Where a new profile's high-energy years end, until you change it. */
+const HIGH_ENERGY_END_AGE = 60
+
 /**
  * Saves About you, creating the profile if there isn't one yet: then it
  * retires at 65 (or when a shorter plan ends) with retirement spending left
- * blank, until the Retirement card says otherwise. There's only ever one
- * profile. Retirement settings are kept.
+ * blank, until the Retirement card says otherwise, and its high-energy
+ * years end at 60. There's only ever one profile. Everything else in it is
+ * kept.
  */
 export function saveProfile(input: AboutYouInput): Promise<string> {
   return db.transaction('rw', db.profiles, async () => {
     const existing = await getProfile()
     const aboutYou = aboutYouInputSchema.parse(input)
-    const retirement = existing
-      ? retirementInputSchema.parse(existing)
-      : { retirementAge: Math.min(65, aboutYou.endAge), retirementSpendingCents: null }
-    return profiles.save({ ...aboutYou, ...retirement }, existing?.id)
+    const rest = existing
+      ? { ...retirementInputSchema.parse(existing), highEnergyEndAge: existing.highEnergyEndAge }
+      : {
+          retirementAge: Math.min(65, aboutYou.endAge),
+          retirementSpendingCents: null,
+          highEnergyEndAge: HIGH_ENERGY_END_AGE,
+        }
+    return profiles.save({ ...aboutYou, ...rest }, existing?.id)
   })
 }
 
@@ -43,7 +51,14 @@ export function saveRetirement(input: RetirementInput): Promise<string> {
     const existing = await getProfile()
     if (!existing) throw new Error('Save About you first')
     const retirement = retirementInputSchema.parse(input)
-    return profiles.save({ ...aboutYouInputSchema.parse(existing), ...retirement }, existing.id)
+    return profiles.save(
+      {
+        ...aboutYouInputSchema.parse(existing),
+        ...retirement,
+        highEnergyEndAge: existing.highEnergyEndAge,
+      },
+      existing.id,
+    )
   })
 }
 

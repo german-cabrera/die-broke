@@ -95,7 +95,12 @@ describe('about you form', () => {
       taxRate: '',
       inflation: '3',
     })
-    const saved = { ...schema.parse(typed), retirementAge: 60, retirementSpendingCents: null }
+    const saved = {
+      ...schema.parse(typed),
+      retirementAge: 60,
+      retirementSpendingCents: null,
+      highEnergyEndAge: 60,
+    }
     expect(profileFormValues({ ...stamps, ...saved })).toEqual({ ...typed, floor: '50000' })
   })
 })
@@ -145,6 +150,7 @@ describe('retirement form', () => {
       inflationRate: 0.03,
       retirementAge: 60,
       retirementSpendingCents: 6_000_000,
+      highEnergyEndAge: 60,
     }
 
     expect(retirementFormValues(profile)).toEqual({ retirementAge: '60', monthlySpending: '5000' })

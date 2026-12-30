@@ -22,7 +22,7 @@ export function ExperienceForm({ experience, onDone }: ExperienceFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(experienceFormSchema),
+    resolver: zodResolver(experienceFormSchema(experience)),
     defaultValues: experienceFormValues(experience),
   })
 

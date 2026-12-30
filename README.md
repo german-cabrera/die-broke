@@ -87,13 +87,13 @@ src/
 
 The Zod schemas in `src/data/schemas.ts` define every record, and every write is checked against them. Each record also has `id`, `userId`, `createdAt` and `updatedAt`.
 
-- **profile** (one per user): birth date, end age, retirement age, retirement spending (blank keeps what you lived on before retiring), safety cushion (`floorCents`), target ending balance, tax rate, inflation. The age your high-energy years end arrives with milestone 4.
+- **profile** (one per user): birth date, end age, retirement age, retirement spending (blank keeps what you lived on before retiring), safety cushion (`floorCents`), target ending balance, tax rate, inflation, the last age of your high-energy years (60 to start)
 - **accounts:** name, type (cash, brokerage, 401k, Roth, home), balance, expected return before inflation
 - **contributions:** the account it goes into, then either a share of an income plus an employer share, or a fixed yearly amount (entered per month) with a start age and an end age or "at retirement"
 - **income:** name, yearly amount before tax in today's dollars, start age, end age or "at retirement", yearly raise before inflation (blank keeps up with inflation) (salary, Social Security, pension)
 - **spending** (shown as Other costs): costs on top of what you live on, like college or a car. Name, kind (survival or lifestyle), yearly amount, start age, end age
-- **seasons:** name, start age, end age
-- **experiences:** title, cost, one-off or recurring, season or target age, physical intensity (1–5), people, priority, status, rating
+- **seasons:** name, start age, end age. Seasons don't overlap.
+- **experiences:** title, cost in today's dollars (each year's, if yearly), once or yearly, when (a season, an age or ages, or someday), physical intensity (1–5), who it's with, priority (must, want, maybe), status (idea, planned, booked, done), rating (1–5, once done)
 - **scenarios:** a name plus its changes, stored as JSON
 
 ## Roadmap

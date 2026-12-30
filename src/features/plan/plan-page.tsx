@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { RadioSwitch } from '@/components/radio-switch'
 import { Button } from '@/components/ui/button'
-import { useExperiences, usePlan } from '@/data'
+import { useExperiences, usePlan, useSeasons } from '@/data'
 import {
   inFutureDollars,
   retirementNeed,
@@ -66,6 +66,7 @@ function usePlanView(plan: Plan | null | undefined, thisYear: number) {
 export function PlanPage() {
   const plan = usePlan()
   const experiences = useExperiences()
+  const seasons = useSeasons()
   const [tableDollars, setTableDollars] = useState<Dollars>('future')
   const [editing, setEditing] = useState(false)
   // The plan as it was when the editor last opened, to compare against.
@@ -81,12 +82,12 @@ export function PlanPage() {
   const points = useMemo(
     () =>
       now
-        ? chartPoints(now.shown.rows, experiences ?? [], {
+        ? chartPoints(now.shown.rows, experiences ?? [], seasons ?? [], {
             floorCents: now.plan.floorCents,
             shownAt: shownAt('future', now.plan),
           })
         : [],
-    [now, experiences],
+    [now, experiences, seasons],
   )
   const enough = useMemo(() => {
     if (!now || now.need.cents === null || now.plan.retirementAge > now.plan.endAge)

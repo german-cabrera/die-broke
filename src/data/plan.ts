@@ -5,10 +5,19 @@ import type { Plan } from '@/engine'
 import { listAccounts } from './accounts'
 import { listContributions } from './contributions'
 import { db } from './db'
-import { listExperiences } from './experiences'
+import { experienceYears, listExperiences } from './experiences'
 import { listIncomes } from './incomes'
 import { getProfile } from './profile'
-import type { Account, Contribution, Experience, Income, Profile, Spending } from './schemas'
+import type {
+  Account,
+  Contribution,
+  Experience,
+  Income,
+  Profile,
+  Season,
+  Spending,
+} from './schemas'
+import { listSeasons } from './seasons'
 import { listSpending } from './spending'
 
 /** Everything a plan is built from, read at one moment. */
@@ -19,13 +28,22 @@ export interface PlanRecords {
   incomes: Income[]
   spending: Spending[]
   experiences: Experience[]
+  seasons: Season[]
 }
 
 /** Reads every plan table in one transaction, so the snapshot is consistent. */
 export function loadPlanRecords(): Promise<PlanRecords> {
   return db.transaction(
     'r',
-    [db.profiles, db.accounts, db.contributions, db.incomes, db.spending, db.experiences],
+    [
+      db.profiles,
+      db.accounts,
+      db.contributions,
+      db.incomes,
+      db.spending,
+      db.experiences,
+      db.seasons,
+    ],
     async () => ({
       profile: (await getProfile()) ?? null,
       accounts: await listAccounts(),
@@ -33,6 +51,7 @@ export function loadPlanRecords(): Promise<PlanRecords> {
       incomes: await listIncomes(),
       spending: await listSpending(),
       experiences: await listExperiences(),
+      seasons: await listSeasons(),
     }),
   )
 }
@@ -50,8 +69,8 @@ export function ageOn(birthDate: string, today: Date): number {
 
 /**
  * Turns saved records into the engine's input. Returns null until there's a
- * profile, or if its end age is before your current age. Experiences without
- * a target age aren't scheduled yet, so they're left out.
+ * profile, or if its end age is before your current age. Experiences are
+ * placed by experienceYears; those for someday, or done, are left out.
  */
 export function buildPlan(records: PlanRecords, today: Date): Plan | null {
   const { profile } = records
@@ -107,11 +126,10 @@ export function buildPlan(records: PlanRecords, today: Date): Plan | null {
     ),
     incomes: records.incomes.map((income) => ({ ...yearly(income), raiseRate: income.raiseRate })),
     spending: records.spending.map(yearly),
-    experiences: records.experiences.flatMap((e) =>
-      e.targetAge === null
-        ? []
-        : [{ id: e.id, yearlyCents: e.costCents, startAge: e.targetAge, endAge: e.targetAge }],
-    ),
+    experiences: records.experiences.flatMap((e) => {
+      const years = experienceYears(e, records.seasons)
+      return years ? [{ id: e.id, yearlyCents: e.costCents, ...years }] : []
+    }),
   }
 }
 

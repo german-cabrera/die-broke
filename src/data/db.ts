@@ -1,6 +1,14 @@
 import { Dexie, type Table } from 'dexie'
 
-import type { Account, Contribution, Experience, Income, Profile, Spending } from './schemas'
+import type {
+  Account,
+  Contribution,
+  Experience,
+  Income,
+  Profile,
+  Season,
+  Spending,
+} from './schemas'
 
 /** Owner of every record until there are user accounts (milestone 6). */
 export const LOCAL_USER_ID = 'local'
@@ -17,6 +25,7 @@ export const db = new Dexie('die-broke') as Dexie & {
   incomes: Table<Income, string>
   spending: Table<Spending, string>
   contributions: Table<Contribution, string>
+  seasons: Table<Season, string>
 }
 
 // Each schema change gets a new version below the last one. Never edit a
@@ -140,4 +149,43 @@ db.version(5)
 export function returnBeforeInflation(returnAfterInflation: number): number {
   const before = (1 + returnAfterInflation) * (1 + UPGRADE_INFLATION_RATE) - 1
   return Math.round(before * 1e8) / 1e8
+}
+
+// Version 6: seasons, and experiences with the book's fields. Experiences
+// can be looked up by season, to move them to someday when it's deleted.
+// An experience's target age becomes its one age; one without an age is
+// for someday. Both count in the projection as before. Profiles get
+// high-energy years ending at 60, as new ones do.
+const UPGRADE_HIGH_ENERGY_END_AGE = 60
+db.version(6)
+  .stores({ seasons: 'id, userId', experiences: 'id, userId, seasonId' })
+  .upgrade(async (tx) => {
+    await tx
+      .table<{ highEnergyEndAge?: number }, string>('profiles')
+      .toCollection()
+      .modify({ highEnergyEndAge: UPGRADE_HIGH_ENERGY_END_AGE })
+    await tx
+      .table<UpgradingExperience, string>('experiences')
+      .toCollection()
+      .modify((experience) => {
+        const age = experience.targetAge ?? null
+        delete experience.targetAge
+        Object.assign(experience, {
+          recurrence: 'once',
+          seasonId: null,
+          startAge: age,
+          endAge: age,
+          intensity: 2,
+          people: '',
+          priority: 'want',
+          status: age === null ? 'idea' : 'planned',
+          rating: null,
+        })
+      })
+  })
+
+/** A version 5 experience, as the version 6 upgrade reads it. */
+interface UpgradingExperience {
+  id: string
+  targetAge?: number | null
 }
