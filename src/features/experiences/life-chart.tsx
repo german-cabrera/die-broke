@@ -19,6 +19,7 @@ import { calendarYear, yearEvents } from '@/features/plan/year-facts'
 import { formatCents, formatCentsCompact, formatDollars } from '@/lib/money'
 import { fractionToInput } from '@/lib/percent'
 import { useElementSize } from '@/lib/use-element-size'
+import { useTweened } from '@/lib/use-tweened'
 import { cn } from '@/lib/utils'
 
 import { laneColumns, laneItems, type LaneColumn, type LaneItem } from './lane'
@@ -55,6 +56,8 @@ const keySteps: Record<string, number> = {
   PageDown: -5,
   PageUp: 5,
 }
+
+const mixNumber = (from: number, to: number, t: number) => from + (to - from) * t
 
 type Zoom = 'close' | 'whole'
 const zoomOptions: { value: Zoom; label: string }[] = [
@@ -116,6 +119,7 @@ export function LifeChart({
   )
   const [age, setAge] = useState<number | null>(null)
   const [zoom, setZoom] = useState<Zoom>('close')
+  const [scrollX, setScrollX] = useState(0)
   const fromAge = plan.startAge
   const toAge = plan.endAge
   const { rows, summary } = projection
@@ -141,11 +145,25 @@ export function LifeChart({
   const zoomed = canZoom && zoom === 'close'
   const width = zoomed ? closeWidth : viewport.width
 
-  const range = niceTicks(
-    Math.min(0, ...totals, ...(without ?? [])),
-    Math.max(...totals, ...(without ?? [])),
-    4,
-  )
+  // Up close, the dollar scale fits the years in view, a year either side,
+  // and eases to its new height as you scroll: early years aren't flattened
+  // by the balance decades later.
+  const view = zoomed
+    ? {
+        from: Math.floor(fromAge - 0.5 + (scrollX / width) * years) - 1,
+        to: Math.ceil(fromAge - 0.5 + ((scrollX + viewport.width) / width) * years) + 1,
+      }
+    : { from: fromAge, to: toAge }
+  const inView = (values: number[]) =>
+    values.slice(Math.max(0, view.from - fromAge), Math.max(0, view.to - fromAge + 1))
+  const shownValues = [...inView(totals), ...(without ? inView(without) : [])]
+  const nice = niceTicks(Math.min(0, ...shownValues), Math.max(0, ...shownValues), 4)
+  const range = {
+    min: useTweened(nice.min, mixNumber, 350),
+    max: useTweened(nice.max, mixNumber, 350),
+    ticks: nice.ticks,
+  }
+  const ticks = range.ticks.filter((tick) => tick >= range.min - 1 && tick <= range.max + 1)
   const plot = {
     left: 0,
     top: PLOT_TOP,
@@ -316,8 +334,12 @@ export function LifeChart({
       </figcaption>
 
       <div className="grid grid-cols-[auto_minmax(0,1fr)]">
-        <MoneyAxis ticks={range.ticks} scale={scale} height={chart.height} />
-        <div ref={viewportRef} className="min-w-0 overflow-x-auto overscroll-x-contain pb-2">
+        <MoneyAxis ticks={ticks} scale={scale} height={chart.height} />
+        <div
+          ref={viewportRef}
+          onScroll={(event) => setScrollX(event.currentTarget.scrollLeft)}
+          className="min-w-0 overflow-x-auto overscroll-x-contain pb-2"
+        >
           <div className="relative" style={{ width: width || '100%' }}>
             <div
               ref={measureChart}
@@ -349,7 +371,7 @@ export function LifeChart({
                   without={without}
                   items={items}
                   selected={selected}
-                  ticks={range.ticks}
+                  ticks={ticks}
                   scale={scale}
                   plot={plot}
                   height={chart.height}
