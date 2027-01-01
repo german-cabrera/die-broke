@@ -1,5 +1,7 @@
+import { Table2Icon } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 
+import { SectionHeading } from '@/components/section-heading'
 import { Button } from '@/components/ui/button'
 import type { Plan, YearRow } from '@/engine'
 import { formatDollars } from '@/lib/money'
@@ -96,25 +98,25 @@ export function YearTable({ plan, rows, dollars, thisYear, actions }: YearTableP
 
   return (
     <div className="grid min-w-0 gap-4 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="grid max-w-3xl gap-1">
-          <h2 id={`${id}-title`} className="font-heading text-lg font-semibold">
-            Year by year
-          </h2>
-          <p className="text-xs text-muted-foreground">
+      <SectionHeading
+        id={`${id}-title`}
+        icon={Table2Icon}
+        title="Year by year"
+        description={
+          <span className="text-xs">
             End = Start + Income + Employer − Taxes − Living − Other costs − Experiences + Growth.
             Saved and Withdrawn move money between your pay and your accounts, so they don't change
             End.
             {dollars === 'future' &&
               ' In future dollars, Growth includes inflation, as a statement would show it.'}
-          </p>
-        </div>
-        {actions}
-      </div>
+          </span>
+        }
+        actions={actions}
+      />
 
       <div
         id={`${id}-table`}
-        className={cn('overflow-auto rounded-md border', all && 'max-h-[75vh]')}
+        className={cn('overflow-auto rounded-xl border', all && 'max-h-[75vh]')}
       >
         <table
           aria-labelledby={`${id}-title`}
@@ -175,10 +177,19 @@ export function YearTable({ plan, rows, dollars, thisYear, actions }: YearTableP
                 <th
                   scope="rowgroup"
                   colSpan={columnCount}
-                  className="border-b bg-inherit px-3 pt-3 pb-1.5 text-left text-xs font-medium text-muted-foreground"
+                  className="border-b bg-inherit px-3 pt-4 pb-2 text-left text-xs font-medium text-muted-foreground"
                 >
                   {/* Kept in view as the table scrolls sideways. */}
-                  <span className="sticky left-3">{group.label}</span>
+                  <span className="sticky left-3 inline-flex items-center gap-2">
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        group.key === 'working' ? 'bg-brand' : 'bg-experience',
+                      )}
+                      aria-hidden
+                    />
+                    {group.label}
+                  </span>
                 </th>
               </tr>
               {group.rows.map((row) => (
@@ -201,7 +212,7 @@ export function YearTable({ plan, rows, dollars, thisYear, actions }: YearTableP
                           className={cn(
                             'border-b px-2 py-1.5',
                             i > 0 && j === 0 && 'border-l',
-                            column.total && 'font-semibold',
+                            column.total && 'bg-brand/[0.05] font-semibold',
                             // Nothing that year: there, but out of the way.
                             cents === 0 && 'text-muted-foreground/60',
                             cents < 0 && 'text-destructive',

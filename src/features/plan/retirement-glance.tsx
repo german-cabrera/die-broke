@@ -1,4 +1,5 @@
-import { TriangleAlertIcon } from 'lucide-react'
+import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react'
+import { useId } from 'react'
 
 import { inflationFactor, type Plan, type Projection } from '@/engine'
 import { formatCentsCompact } from '@/lib/money'
@@ -58,15 +59,19 @@ export function RetirementSummary({
         </span>
         <span
           className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2 text-xs',
-            status.warning && 'border-destructive/50 text-destructive',
+            'inline-flex items-center gap-1 rounded-full px-2 py-px text-xs font-medium',
+            status.warning ? 'bg-destructive/15 text-destructive' : 'bg-positive/15 text-positive',
           )}
         >
-          {status.warning && <TriangleAlertIcon className="size-3" aria-hidden />}
+          {status.warning ? (
+            <TriangleAlertIcon className="size-3" aria-hidden />
+          ) : (
+            <CircleCheckIcon className="size-3" aria-hidden />
+          )}
           {status.text}
         </span>
       </p>
-      <p className="font-heading text-3xl font-semibold tracking-tight tabular-nums">
+      <p className="bg-gradient-to-b from-foreground to-foreground/65 bg-clip-text font-heading text-3xl font-semibold tracking-tight text-transparent tabular-nums">
         {formatCentsCompact(endingCents)}
       </p>
       <p className="text-sm text-muted-foreground">
@@ -113,6 +118,7 @@ export function RetirementChart({
   className,
 }: RetirementChartProps) {
   const [measure, { width, height }] = useElementSize()
+  const id = useId()
   // The year-end before you retire is the balance you retire on.
   const fromAge = plan.retirementAge - 1
   const toAge = Math.max(plan.endAge, fromAge + 1)
@@ -157,6 +163,14 @@ export function RetirementChart({
     >
       {drawn && (
         <svg width={width} height={height} className="absolute inset-0 block" aria-hidden>
+          <defs>
+            {bands.map((band) => (
+              <linearGradient key={band.key} id={`${id}-${band.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={colorOf[band.key]} stopOpacity={0.34} />
+                <stop offset="1" stopColor={colorOf[band.key]} stopOpacity={0.04} />
+              </linearGradient>
+            ))}
+          </defs>
           {/* Shaded like the retired years on the climb, and a little more on hover. */}
           <rect
             x={plot.left}
@@ -194,8 +208,7 @@ export function RetirementChart({
             <path
               key={`${band.key}-area`}
               d={areaPath(xs, band.lower.map(scale.y), band.upper.map(scale.y))}
-              fill={colorOf[band.key]}
-              fillOpacity={0.16}
+              fill={`url(#${id}-${band.key})`}
             />
           ))}
           {bands.map((band) => (

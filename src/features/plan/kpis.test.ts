@@ -63,7 +63,21 @@ describe('planKpis', () => {
     expect(byKey(kpis, 'onPace')).toMatchObject({
       amount: 100_000_00,
       warning: false,
+      good: true,
       detail: '$40K more than you need',
+    })
+  })
+
+  it('marks the good news: on pace, money that lasts, and spending that fits', () => {
+    const kpis = kpisFor()
+
+    expect(byKey(kpis, 'runsOut')).toMatchObject({ text: 'Never', good: true })
+    expect(byKey(kpis, 'couldSpend')).toMatchObject({ good: true })
+    expect(byKey(kpisFor({ retirementSpendingCents: 80_000_00 }), 'onPace')).toMatchObject({
+      good: false,
+    })
+    expect(byKey(kpisFor({ retirementSpendingCents: 80_000_00 }), 'couldSpend')).toMatchObject({
+      good: false,
     })
   })
 
@@ -115,7 +129,7 @@ describe('planKpis', () => {
     // $80,000 a year retired runs out in the second year, 20,000 short.
     const kpis = kpisFor({ retirementSpendingCents: 80_000_00, targetEndingCents: 10_000_00 })
 
-    expect(byKey(kpis, 'runsOut')).toMatchObject({ text: 'At 43', warning: true })
+    expect(byKey(kpis, 'runsOut')).toMatchObject({ text: 'At 43', warning: true, good: false })
     expect(byKey(kpis, 'ending')).toMatchObject({
       amount: -60_000_00,
       detail: 'Short of your $10K target',

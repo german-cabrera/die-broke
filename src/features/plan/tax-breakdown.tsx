@@ -1,3 +1,6 @@
+import { WalletCardsIcon } from 'lucide-react'
+
+import { SectionHeading } from '@/components/section-heading'
 import { afterTaxCents, type TaxTreatment } from '@/engine'
 import { formatCentsCompact } from '@/lib/money'
 
@@ -22,20 +25,24 @@ export function TaxBreakdown({ byTax, taxRate }: TaxBreakdownProps) {
   const share = (cents: number) => `${Math.round((cents / totalCents) * 100)}%`
 
   return (
-    <section className="grid gap-2" aria-label="Your money today">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 className="text-sm font-medium">Your money today</h3>
-        <p className="text-sm text-muted-foreground">
-          {formatCentsCompact(totalCents)}, about{' '}
-          {formatCentsCompact(afterTaxCents(byTax, taxRate))} after tax
-        </p>
-      </div>
+    <section className="grid content-start gap-3" aria-label="Your money today">
+      <SectionHeading
+        level={3}
+        icon={WalletCardsIcon}
+        title="Your money today"
+        actions={
+          <p className="text-sm leading-8 text-muted-foreground">
+            <span className="font-medium text-foreground">{formatCentsCompact(totalCents)}</span>,
+            about {formatCentsCompact(afterTaxCents(byTax, taxRate))} after tax
+          </p>
+        }
+      />
       <div
         role="img"
         aria-label={parts
           .map((part) => `${part.label} ${formatCentsCompact(part.cents)}, ${share(part.cents)}`)
           .join('; ')}
-        className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full"
+        className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full"
       >
         {parts.map((part) => (
           <div

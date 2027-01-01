@@ -1,3 +1,4 @@
+import { Settings2Icon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import type { ReactNode } from 'react'
 
@@ -26,15 +27,22 @@ export function EditPanel({ open, onOpenChange, top, changes, children }: EditPa
           style={{ top }}
         />
         <Dialog.Content
-          className="fixed right-0 bottom-0 z-40 flex w-full flex-col border-l bg-background shadow-2xl duration-300 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:slide-in-from-right sm:max-w-xl"
+          className="fixed right-0 bottom-0 z-40 flex w-full flex-col border-l bg-background shadow-[-24px_0_64px_-16px_oklch(0_0_0/55%)] duration-300 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:slide-in-from-right sm:max-w-xl"
           style={{ top }}
         >
-          <header className="flex items-start justify-between gap-4 border-b px-5 py-4">
-            <div className="grid gap-0.5">
-              <Dialog.Title className="font-heading text-lg font-semibold">Your plan</Dialog.Title>
-              <Dialog.Description className="text-sm text-muted-foreground">
-                Save a change and watch the numbers above move.
-              </Dialog.Description>
+          <header className="flex items-center justify-between gap-4 border-b bg-card/60 px-5 py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-brand/10 text-brand shadow-[inset_0_1px_0_0_oklch(1_0_0/6%)]">
+                <Settings2Icon className="size-4" aria-hidden />
+              </span>
+              <div className="grid min-w-0 gap-0.5">
+                <Dialog.Title className="font-heading text-lg leading-tight font-semibold tracking-tight">
+                  Your plan
+                </Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Save a change and watch the numbers above move.
+                </Dialog.Description>
+              </div>
             </div>
             <Dialog.Close asChild>
               <Button>Done</Button>
