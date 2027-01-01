@@ -1,4 +1,10 @@
-import { ArrowDownRightIcon, ArrowUpRightIcon, PencilIcon, TriangleAlertIcon } from 'lucide-react'
+import {
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  PencilIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -61,14 +67,11 @@ export function KpiBanner({
       ),
     )
   return (
-    <div
-      ref={ref}
-      className="sticky top-0 z-50 -mx-4 border-b bg-background/85 px-4 py-3 backdrop-blur supports-backdrop-filter:bg-background/70"
-    >
+    <div ref={ref} className="pinned-bar z-50 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <dl className="grid min-w-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-0.5">
+        <dl className="grid min-w-0 flex-1 auto-cols-[minmax(9.5rem,1fr)] grid-flow-col divide-x divide-border overflow-x-auto">
           {kpis === null ? (
-            <div className="text-sm text-muted-foreground">
+            <div className="py-2 text-sm text-muted-foreground">
               Your numbers show up here once you fill in your plan.
             </div>
           ) : (
@@ -93,9 +96,9 @@ export function KpiBanner({
               Done
             </Button>
           ) : (
-            <Button size="lg" onClick={onEdit}>
+            <Button size="lg" onClick={onEdit} aria-label="Edit plan">
               <PencilIcon data-icon="inline-start" />
-              Edit plan
+              <span className="hidden sm:inline">Edit plan</span>
             </Button>
           )}
         </div>
@@ -119,27 +122,28 @@ export function KpiTile({
   const change = kpiChange(kpi, before)
   const value = kpi.amount === null ? kpi.text : formatKpiAmount(kpi.amount, kpi.per)
   const tile = (
-    <div className="relative grid content-start gap-0.5 overflow-hidden rounded-lg border bg-card px-3 py-2">
+    <div className="relative grid content-start gap-0.5 overflow-hidden px-4 py-1">
       {change && (
         // Keyed by the value, so it flashes again every time the value moves.
         <span
           key={kpi.amount ?? kpi.text}
-          className="pointer-events-none absolute inset-0 bg-foreground/10 duration-1000 animate-out fade-out fill-mode-forwards"
+          className="pointer-events-none absolute inset-0 rounded-lg bg-brand/15 duration-1000 animate-out fade-out fill-mode-forwards"
           aria-hidden
         />
       )}
-      <dt
-        className={`truncate text-xs text-muted-foreground ${details ? 'underline decoration-muted-foreground/40 decoration-dotted underline-offset-2' : ''}`}
-      >
-        {kpi.label}
+      <dt className="flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+        <span className="truncate">{kpi.label}</span>
+        {details && <ChevronDownIcon className="size-3 shrink-0 opacity-60" aria-hidden />}
       </dt>
       <dd
-        className={`flex items-center gap-1 text-xl font-semibold tracking-tight tabular-nums ${kpi.warning ? 'text-destructive' : ''}`}
+        className={`flex items-center gap-1.5 text-[1.4rem] leading-8 font-semibold tracking-tight tabular-nums ${kpi.warning ? 'text-destructive' : ''}`}
       >
         {kpi.warning && <TriangleAlertIcon className="size-4 shrink-0" aria-hidden />}
         {kpi.amount === null ? kpi.text : <Amount cents={kpi.amount} per={kpi.per} />}
       </dd>
-      <dd className="truncate text-xs text-muted-foreground">
+      <dd
+        className={`truncate text-xs ${kpi.good && !change ? 'text-positive' : 'text-muted-foreground'}`}
+      >
         {change ? <Change change={change} /> : kpi.detail}
       </dd>
     </div>
@@ -219,7 +223,7 @@ function WithDetails({
             aria-controls={open ? contentId : undefined}
             aria-label={`${label}: ${value}. Details`}
             onClick={toggle}
-            className="absolute inset-0 cursor-pointer rounded-lg outline-none group-hover:bg-foreground/5 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:bg-foreground/5"
+            className="absolute inset-x-1 -inset-y-1 cursor-pointer rounded-lg outline-none group-hover:bg-foreground/[0.04] focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:bg-foreground/[0.06]"
           />
         </div>
       </PopoverAnchor>
@@ -267,8 +271,8 @@ function DetailsBody({
 }) {
   return (
     <div className="grid gap-3">
-      <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
+      <div className="border-b border-border pb-3">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
         <p
           className={`font-heading text-2xl font-semibold tracking-tight tabular-nums ${warning ? 'text-destructive' : ''}`}
         >
@@ -276,7 +280,7 @@ function DetailsBody({
         </p>
       </div>
       {details.rows.length > 0 && (
-        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm">
           {details.rows.map((row) => (
             <div
               key={row.label}
@@ -288,7 +292,9 @@ function DetailsBody({
           ))}
         </dl>
       )}
-      <p className="text-xs leading-relaxed text-muted-foreground">{details.note}</p>
+      <p className="rounded-lg bg-foreground/[0.04] px-3 py-2.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+        {details.note}
+      </p>
     </div>
   )
 }

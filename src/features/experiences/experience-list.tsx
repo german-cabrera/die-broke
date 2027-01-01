@@ -1,14 +1,8 @@
+import { CompassIcon, HourglassIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useId } from 'react'
 
+import { SectionHeading } from '@/components/section-heading'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import {
   deleteExperience,
   deleteSeason,
@@ -20,6 +14,7 @@ import type { Plan } from '@/engine'
 import { formatCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
+import { ExperienceBadges } from './experience-badges'
 import { ExperienceForm } from './experience-form'
 import type { NewExperience } from './form-schema'
 import { describeExperience, groupExperiences, placedAges, type ExperienceGroup } from './groups'
@@ -72,25 +67,35 @@ export function ExperienceList({ plan, seasons, experiences, ...selection }: Exp
     : { when: 'someday' }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Your experiences</CardTitle>
-        <CardDescription>
-          {experiences.length > 0
-            ? `${experiences.length} ${experiences.length === 1 ? 'experience' : 'experiences'}, ${formatCents(counted)} counted in your plan, in today's dollars.`
-            : 'The things you want to do, in the seasons of your life they fit.'}
-        </CardDescription>
-        {seasons.length > 0 && editing?.kind !== 'newSeason' && (
-          <CardAction>
+    <section aria-labelledby="experiences-heading" className="grid gap-6 surface p-5 sm:p-6">
+      <SectionHeading
+        id="experiences-heading"
+        icon={CompassIcon}
+        title="Your experiences"
+        description={
+          experiences.length > 0 ? (
+            <>
+              {experiences.length} {experiences.length === 1 ? 'experience' : 'experiences'},{' '}
+              <span className="font-medium text-foreground">{formatCents(counted)}</span> counted in
+              your plan, in today's dollars.
+            </>
+          ) : (
+            'The things you want to do, in the seasons of your life they fit.'
+          )
+        }
+        actions={
+          seasons.length > 0 &&
+          editing?.kind !== 'newSeason' && (
             <Button variant="outline" size="sm" onClick={() => setEditing({ kind: 'newSeason' })}>
+              <PlusIcon data-icon="inline-start" />
               Add a season
             </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent className="grid gap-6">
+          )
+        }
+      />
+      <div className="grid gap-6">
         {editing?.kind === 'newSeason' && (
-          <div className="max-w-2xl">
+          <div className={formPanel}>
             <SeasonForm onDone={close} />
           </div>
         )}
@@ -110,22 +115,24 @@ export function ExperienceList({ plan, seasons, experiences, ...selection }: Exp
           />
         ))}
         {editing?.kind === 'newExperience' && editing.group === 'anywhere' ? (
-          <div className="max-w-2xl">
+          <div className={formPanel}>
             <ExperienceForm start={editing.start} seasons={seasons} onDone={close} />
           </div>
         ) : (
           <Button
             variant="outline"
-            className="justify-self-start"
+            size="lg"
+            className="h-11 w-full border-dashed text-muted-foreground hover:border-experience/50 hover:text-foreground"
             onClick={() =>
               setEditing({ kind: 'newExperience', group: 'anywhere', start: addAnywhere })
             }
           >
+            <PlusIcon data-icon="inline-start" />
             Add an experience
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -167,18 +174,27 @@ function GroupSection({
       className="grid scroll-mt-28 gap-1"
     >
       {season && editing?.kind === 'season' && editing.id === season.id ? (
-        <div className="max-w-2xl">
+        <div className={formPanel}>
           <SeasonForm season={season} onDone={close} />
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border pb-2.5">
           <div className="min-w-0">
-            <h3 id={headingId} className="font-medium">
+            <h3 id={headingId} className="flex flex-wrap items-center gap-2 font-semibold">
               {group.title}
               {season && (
-                <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">
                   {season.startAge} to {season.endAge}
-                  {seasonTiming(season, plan)}
+                </span>
+              )}
+              {season && seasonTiming(season, plan) === 'now' && (
+                <span className="rounded-full bg-brand/15 px-2 py-px text-[0.7rem] font-medium text-brand">
+                  Now
+                </span>
+              )}
+              {season && seasonTiming(season, plan) === 'passed' && (
+                <span className="rounded-full bg-foreground/[0.07] px-2 py-px text-[0.7rem] font-medium text-muted-foreground">
+                  Passed
                 </span>
               )}
             </h3>
@@ -192,7 +208,7 @@ function GroupSection({
             </p>
           </div>
           {season && (
-            <div className="flex shrink-0 gap-1">
+            <div className="flex shrink-0 gap-0.5 text-muted-foreground">
               <Button
                 variant="ghost"
                 size="sm"
@@ -205,23 +221,27 @@ function GroupSection({
                   })
                 }
               >
+                <PlusIcon data-icon="inline-start" />
                 Add
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                title="Edit season"
                 aria-label={`Edit ${season.name}`}
                 onClick={() => setEditing({ kind: 'season', id: season.id })}
               >
-                Edit
+                <PencilIcon />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
+                title="Delete season"
                 aria-label={`Delete ${season.name}`}
+                className="hover:text-destructive"
                 onClick={() => remove(season)}
               >
-                Delete
+                <Trash2Icon />
               </Button>
             </div>
           )}
@@ -242,15 +262,15 @@ function GroupSection({
         </div>
       )}
       {count > 0 && (
-        <ul className="divide-y">
+        <ul className="-mx-2 grid gap-1 pt-1">
           {group.experiences.map((experience) =>
             editing?.kind === 'experience' && editing.id === experience.id ? (
               <li
                 key={experience.id}
                 id={`experience-${experience.id}`}
-                className="scroll-mt-28 py-3"
+                className="scroll-mt-28 px-2 py-1"
               >
-                <div className="max-w-2xl">
+                <div className={formPanel}>
                   <ExperienceForm experience={experience} seasons={seasons} onDone={close} />
                 </div>
               </li>
@@ -271,7 +291,7 @@ function GroupSection({
         </ul>
       )}
       {season && editing?.kind === 'newExperience' && editing.group === group.key && (
-        <div className="max-w-2xl py-3">
+        <div className={cn(formPanel, 'mt-1')}>
           <ExperienceForm start={editing.start} seasons={seasons} onDone={close} />
         </div>
       )}
@@ -279,12 +299,16 @@ function GroupSection({
   )
 }
 
-/** ", now" for the season you're in, ", passed" for one behind you. */
-function seasonTiming(season: Season, plan: Plan | null): string {
-  if (!plan) return ''
-  if (season.endAge < plan.startAge) return ', passed'
-  if (season.startAge <= plan.startAge) return ', now'
-  return ''
+/** Where a form opens in the list: a panel of its own. */
+const formPanel =
+  'max-w-2xl animate-in rounded-xl border border-border bg-foreground/[0.025] p-4 duration-200 fade-in-0 sm:p-5'
+
+/** 'now' for the season you're in, 'passed' for one behind you. */
+function seasonTiming(season: Season, plan: Plan | null): 'now' | 'passed' | null {
+  if (!plan) return null
+  if (season.endAge < plan.startAge) return 'passed'
+  if (season.startAge <= plan.startAge) return 'now'
+  return null
 }
 
 interface ExperienceRowProps {
@@ -306,16 +330,45 @@ function ExperienceRow({
   onShow,
   onEdit,
 }: ExperienceRowProps) {
-  const { when, details } = describeExperience(experience, seasons, plan)
+  const { when } = describeExperience(experience, seasons, plan)
+  const ages = placedAges(experience, seasons)
   return (
     <li
       id={`experience-${experience.id}`}
       className={cn(
-        '-mx-2 flex scroll-mt-28 items-center justify-between gap-4 rounded-md px-2 py-2',
-        selected && 'bg-muted/60',
+        'group flex scroll-mt-28 items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-foreground/[0.03]',
+        selected && 'bg-experience/[0.07] ring-1 ring-experience/40 hover:bg-experience/[0.09]',
+        experience.status === 'done' && 'opacity-75',
       )}
     >
-      <div className="min-w-0">
+      {/* When, at a glance: the age, or a range for every year of one. */}
+      <span
+        className={cn(
+          'grid h-11 w-14 shrink-0 place-content-center justify-items-center rounded-lg text-center leading-none',
+          !ages
+            ? 'bg-foreground/[0.05] text-muted-foreground'
+            : experience.status === 'done'
+              ? 'bg-positive/12 text-positive'
+              : 'bg-experience/12 text-experience',
+        )}
+        aria-hidden
+      >
+        {ages ? (
+          <>
+            <span className="text-[0.6rem] font-medium tracking-wide uppercase opacity-80">
+              {ages.startAge === ages.endAge ? 'Age' : 'Ages'}
+            </span>
+            <span className="mt-0.5 text-sm font-semibold tabular-nums">
+              {ages.startAge === ages.endAge
+                ? ages.startAge
+                : `${ages.startAge}–${String(ages.endAge).slice(-2)}`}
+            </span>
+          </>
+        ) : (
+          <HourglassIcon className="size-4.5" />
+        )}
+      </span>
+      <div className="grid min-w-0 flex-1 gap-1">
         {onShow ? (
           <button
             type="button"
@@ -329,20 +382,28 @@ function ExperienceRow({
         ) : (
           <p className="truncate font-medium">{experience.title}</p>
         )}
-        <p className="text-sm text-muted-foreground">{when}</p>
-        <p className="text-xs text-muted-foreground">{details}</p>
+        <p className="truncate text-sm text-muted-foreground">{when}</p>
+        <ExperienceBadges experience={experience} />
       </div>
-      <div className="flex shrink-0 gap-1">
-        <Button variant="ghost" size="sm" aria-label={`Edit ${experience.title}`} onClick={onEdit}>
-          Edit
+      <div className="flex shrink-0 gap-0.5 text-muted-foreground transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="Edit"
+          aria-label={`Edit ${experience.title}`}
+          onClick={onEdit}
+        >
+          <PencilIcon />
         </Button>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon-sm"
+          title="Delete"
           aria-label={`Delete ${experience.title}`}
+          className="hover:text-destructive"
           onClick={() => deleteExperience(experience.id)}
         >
-          Delete
+          <Trash2Icon />
         </Button>
       </div>
     </li>

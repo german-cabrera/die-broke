@@ -89,7 +89,8 @@ export function groupExperiences(experiences: Experience[], seasons: Season[]): 
 }
 
 /** How physically demanding, in a word. */
-const intensityNames = ['Easy', 'Light', 'Moderate', 'Hard', 'Extreme']
+/** How physical an experience is, by intensity from 1 to 5, in a word. */
+export const intensityNames = ['Easy', 'Light', 'Moderate', 'Hard', 'Extreme']
 
 /**
  * An experience in two lines: what it costs and when, then the rest. With a

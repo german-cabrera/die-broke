@@ -1,5 +1,6 @@
-import { TriangleAlertIcon } from 'lucide-react'
+import { LightbulbIcon, SlidersHorizontalIcon, TriangleAlertIcon } from 'lucide-react'
 
+import { SectionHeading } from '@/components/section-heading'
 import { formatCentsCompact } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
@@ -14,44 +15,57 @@ import { leverInsight, monthly, retiringAt, type Lever, type PlanLevers } from '
 export function LeversCard({ levers }: { levers: PlanLevers }) {
   const { retirementAge, plannedCents, ages } = levers
   const [lead, ...rest] = leverInsight(levers)
+  // The meters share one scale: the most any of these ages could spend.
+  const scaleCents = Math.max(
+    plannedCents,
+    ...ages.map((a) =>
+      a.couldSpendCents !== null && Number.isFinite(a.couldSpendCents) ? a.couldSpendCents : 0,
+    ),
+  )
   return (
-    <section
-      aria-labelledby="levers-heading"
-      className="grid gap-5 rounded-xl border bg-card p-5 sm:p-6"
-    >
-      <header className="grid gap-1">
-        <h2 id="levers-heading" className="font-heading text-lg font-semibold">
-          What moves your plan
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          What you could spend a month once retired, in today's dollars, against the{' '}
-          {formatCentsCompact(monthly(plannedCents))} you plan to spend.
-        </p>
-      </header>
+    <section aria-labelledby="levers-heading" className="grid gap-6 surface p-5 sm:p-6">
+      <SectionHeading
+        id="levers-heading"
+        icon={SlidersHorizontalIcon}
+        title="What moves your plan"
+        description={
+          <>
+            What you could spend a month once retired, in today's dollars, against the{' '}
+            <span className="font-medium text-foreground">
+              {formatCentsCompact(monthly(plannedCents))}
+            </span>{' '}
+            you plan to spend.
+          </>
+        }
+      />
 
-      <div className="grid gap-3">
-        <ol aria-label="Retiring at each age" className="grid gap-2 sm:grid-cols-5">
-          {ages.map((option) => (
-            <AgeTile
-              key={option.age}
-              label={retiringAt(option.age, levers.startAge)}
-              couldSpendCents={option.couldSpendCents}
-              plannedCents={plannedCents}
-              yours={option.age === retirementAge}
-            />
-          ))}
-        </ol>
-        <div className="grid gap-1 text-sm">
-          <p className="font-medium">{lead}</p>
-          {rest.map((sentence) => (
-            <p key={sentence} className="text-muted-foreground">
-              {sentence}
-            </p>
-          ))}
+      <ol aria-label="Retiring at each age" className="grid gap-2 sm:grid-cols-5">
+        {ages.map((option) => (
+          <AgeTile
+            key={option.age}
+            label={retiringAt(option.age, levers.startAge)}
+            couldSpendCents={option.couldSpendCents}
+            plannedCents={plannedCents}
+            scaleCents={scaleCents}
+            yours={option.age === retirementAge}
+          />
+        ))}
+      </ol>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-10">
+        <div className="flex gap-3 rounded-xl border border-brand/20 bg-brand/[0.07] p-4 text-sm">
+          <LightbulbIcon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+          <div className="grid gap-1.5">
+            <p className="font-medium text-pretty">{lead}</p>
+            {rest.map((sentence) => (
+              <p key={sentence} className="text-pretty text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
+          </div>
         </div>
+        <LeverTable levers={levers} />
       </div>
-
-      <LeverTable levers={levers} />
     </section>
   )
 }
@@ -60,11 +74,14 @@ function AgeTile({
   label,
   couldSpendCents,
   plannedCents,
+  scaleCents,
   yours,
 }: {
   label: string
   couldSpendCents: number | null
   plannedCents: number
+  /** The amount a full meter stands for. */
+  scaleCents: number
   yours: boolean
 }) {
   const spareCents =
@@ -74,18 +91,29 @@ function AgeTile({
         ? monthly(couldSpendCents) - monthly(plannedCents)
         : Infinity
   const short = spareCents === null || spareCents < 0
+  const fill =
+    couldSpendCents === null || scaleCents <= 0
+      ? 0
+      : Number.isFinite(couldSpendCents)
+        ? Math.min(1, couldSpendCents / scaleCents)
+        : 1
+  const plan = scaleCents > 0 ? Math.min(1, plannedCents / scaleCents) : 0
   return (
     // A row on a phone, a tile beside the others on a wider screen.
     <li
       aria-current={yours ? 'true' : undefined}
       className={cn(
-        'grid grid-cols-[7rem_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-lg border px-3 py-2 sm:grid-cols-1 sm:gap-0.5',
-        yours && 'border-foreground ring-1 ring-foreground',
+        'tile grid grid-cols-[7rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2 px-3.5 py-3 sm:grid-cols-1 sm:gap-y-1',
+        yours && 'border-brand/50 bg-brand/[0.08] ring-1 ring-brand/40',
       )}
     >
-      <span className="truncate text-xs text-muted-foreground">
-        {label === 'now' ? 'Now' : label.replace('at', 'At')}
-        {yours && ', your plan'}
+      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="truncate">{label === 'now' ? 'Now' : label.replace('at', 'At')}</span>
+        {yours && (
+          <span className="shrink-0 rounded-full bg-brand/20 px-1.5 py-px text-[0.65rem] font-medium text-brand">
+            Your plan
+          </span>
+        )}
       </span>
       <span className="text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
         {couldSpendCents === null
@@ -109,6 +137,23 @@ function AgeTile({
               ? `${formatCentsCompact(-spareCents)} short`
               : `${formatCentsCompact(spareCents)} to spare`}
       </span>
+      {/* What it could spend against what you plan: the tick is your plan. */}
+      <span
+        className="relative col-span-3 h-1.5 rounded-full bg-foreground/10 sm:col-span-1 sm:mt-1"
+        aria-hidden
+      >
+        <span
+          className={cn(
+            'absolute inset-y-0 left-0 rounded-full transition-[width] duration-500',
+            short ? 'bg-destructive/80' : 'bg-brand',
+          )}
+          style={{ width: `${fill * 100}%` }}
+        />
+        <span
+          className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+          style={{ left: `${plan * 100}%` }}
+        />
+      </span>
     </li>
   )
 }
@@ -116,13 +161,12 @@ function AgeTile({
 function LeverTable({ levers }: { levers: PlanLevers }) {
   const [planned, ...changes] = levers.levers
   return (
-    // Narrower than the card, so each row reads across without a long gap.
-    <div className="grid max-w-2xl gap-2">
+    <div className="grid gap-1">
       <h3 className="text-sm font-medium">What else moves it</h3>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-xs text-muted-foreground">
-            <th scope="col" className="py-1 text-left font-normal">
+            <th scope="col" className="py-1.5 text-left font-normal">
               If
             </th>
             <th scope="col" className="py-1 text-right font-normal">
@@ -133,27 +177,23 @@ function LeverTable({ levers }: { levers: PlanLevers }) {
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody className="divide-y divide-border">
           {[planned, ...changes].map((lever) => (
             <tr key={lever.key}>
-              <th scope="row" className="py-2 text-left font-normal">
+              <th scope="row" className="py-2.5 text-left font-normal">
                 <span className="block">{lever.label}</span>
                 <span className="block text-xs text-muted-foreground">{lever.detail}</span>
               </th>
-              <td className="py-2 text-right tabular-nums">
+              <td className="py-2.5 text-right tabular-nums">
                 <span className="block">{spendText(lever.couldSpendCents)}</span>
                 {lever !== planned && (
-                  <span className="block text-xs text-muted-foreground">
-                    {spendChange(lever.couldSpendCents, planned.couldSpendCents)}
-                  </span>
+                  <ChangeText text={spendChange(lever.couldSpendCents, planned.couldSpendCents)} />
                 )}
               </td>
-              <td className="py-2 pl-4 text-right tabular-nums">
+              <td className="py-2.5 pl-4 text-right tabular-nums">
                 <span className="block">{earliestText(lever, levers)}</span>
                 {lever !== planned && (
-                  <span className="block text-xs text-muted-foreground">
-                    {ageChange(lever.earliestAge, planned.earliestAge)}
-                  </span>
+                  <ChangeText text={ageChange(lever.earliestAge, planned.earliestAge)} />
                 )}
               </td>
             </tr>
@@ -190,4 +230,20 @@ function ageChange(age: number | null, plannedAge: number | null): string {
   if (change === 0) return 'Same'
   const years = Math.abs(change) === 1 ? 'a year' : `${Math.abs(change)} years`
   return `${years} ${change < 0 ? 'sooner' : 'later'}`
+}
+
+/** A change against the plan as it is: green when it helps, red when it costs. */
+function ChangeText({ text }: { text: string }) {
+  const good = text.startsWith('+') || text.endsWith('sooner')
+  const bad = text.startsWith('−') || text.endsWith('later')
+  return (
+    <span
+      className={cn(
+        'block text-xs',
+        good ? 'text-positive' : bad ? 'text-destructive' : 'text-muted-foreground',
+      )}
+    >
+      {text}
+    </span>
+  )
 }

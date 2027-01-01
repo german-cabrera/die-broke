@@ -1,3 +1,4 @@
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -47,24 +48,40 @@ export function RecordList<T extends { id: string }>({
         {items === undefined ? null : items.length === 0 && editing !== NEW ? (
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="-mx-2 grid gap-0.5">
             {items.map((item) =>
               editing === item.id ? (
-                <li key={item.id} className="py-3">
+                <li key={item.id} className="px-2 py-3">
                   {renderForm(item, close)}
                 </li>
               ) : (
-                <li key={item.id} className="flex items-center justify-between gap-4 py-2">
+                <li
+                  key={item.id}
+                  className="group flex items-center justify-between gap-4 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.03]"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{describe(item).primary}</p>
                     <p className="text-sm text-muted-foreground">{describe(item).secondary}</p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(item.id)}>
-                      Edit
+                  <div className="flex shrink-0 gap-0.5 text-muted-foreground">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Edit"
+                      aria-label={`Edit ${describe(item).primary}`}
+                      onClick={() => setEditing(item.id)}
+                    >
+                      <PencilIcon />
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => onDelete(item.id)}>
-                      Delete
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Delete"
+                      aria-label={`Delete ${describe(item).primary}`}
+                      className="hover:text-destructive"
+                      onClick={() => onDelete(item.id)}
+                    >
+                      <Trash2Icon />
                     </Button>
                   </div>
                 </li>
@@ -76,6 +93,7 @@ export function RecordList<T extends { id: string }>({
           renderForm(undefined, close)
         ) : (
           <Button variant="outline" className="justify-self-start" onClick={() => setEditing(NEW)}>
+            <PlusIcon data-icon="inline-start" />
             {addLabel}
           </Button>
         )}

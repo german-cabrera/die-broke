@@ -28,9 +28,9 @@ export function LifeNumbers({ kpis, before, details, onHideChanges }: LifeNumber
   const beforeOf = (key: string) => before?.find((b) => b.key === key)
   const changed = shown.some((k) => kpiChange(k, beforeOf(k.key)))
   return (
-    <div className="sticky top-0 z-40 -mx-4 border-b bg-background/85 px-4 py-3 backdrop-blur supports-backdrop-filter:bg-background/70">
+    <div className="pinned-bar z-40 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <dl className="grid min-w-0 flex-1 auto-cols-[minmax(8.5rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-0.5">
+        <dl className="grid min-w-0 flex-1 auto-cols-[minmax(9.5rem,1fr)] grid-flow-col divide-x divide-border overflow-x-auto">
           {shown.map((k) => (
             <KpiTile key={k.key} kpi={k} before={beforeOf(k.key)} details={details[k.key]} />
           ))}

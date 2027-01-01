@@ -1,3 +1,4 @@
+import { CompassIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useExperiences, usePlan, useSeasons } from '@/data'
@@ -74,7 +75,7 @@ export function LifePage() {
         <section
           id="life-timeline"
           aria-label="Your life"
-          className="grid scroll-mt-28 gap-4 rounded-xl border bg-card p-5 sm:p-6"
+          className="grid scroll-mt-28 gap-4 surface p-5 sm:p-6"
         >
           <LifeChart
             plan={now.plan}
@@ -98,7 +99,8 @@ export function LifePage() {
           />
         </section>
       ) : (
-        <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground sm:p-6">
+        <p className="flex items-center gap-3 surface p-5 text-sm text-muted-foreground sm:p-6">
+          <CompassIcon className="size-5 shrink-0 text-experience" aria-hidden />
           To see your whole life on one timeline, add your birth date and the age to plan to: Edit
           plan, on the Plan tab.
         </p>

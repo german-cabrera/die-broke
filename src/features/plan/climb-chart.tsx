@@ -306,7 +306,14 @@ export function ClimbChart({
               {age === null ? 'Today' : `Age ${age} · ${year}`}
             </span>
             {age !== null && (
-              <span className="rounded-full border px-2 text-xs">
+              <span
+                className={cn(
+                  'rounded-full px-2 py-px text-xs font-medium',
+                  age < plan.retirementAge
+                    ? 'bg-brand/15 text-brand'
+                    : 'bg-experience/15 text-experience',
+                )}
+              >
                 {age < plan.retirementAge ? 'Working' : 'Retired'}
               </span>
             )}
@@ -314,14 +321,14 @@ export function ClimbChart({
               yearEvents(age, plan, projection.summary).map((event) => (
                 <span
                   key={event.text}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 text-xs ${event.warning ? 'border-destructive/50 text-destructive' : ''}`}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-px text-xs ${event.warning ? 'border-destructive/50 text-destructive' : ''}`}
                 >
                   {event.warning && <TriangleAlertIcon className="size-3" aria-hidden />}
                   {event.text}
                 </span>
               ))}
           </p>
-          <p className="font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+          <p className="bg-gradient-to-b from-foreground to-foreground/65 bg-clip-text font-heading text-4xl font-semibold tracking-tighter text-transparent tabular-nums sm:text-[3.25rem] sm:leading-[1.1]">
             {formatDollars(valueCents)}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -352,7 +359,7 @@ export function ClimbChart({
         {actions}
       </div>
 
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground lg:col-start-1 lg:row-start-2">
+      <figcaption className="flex flex-wrap gap-1.5 text-xs text-muted-foreground lg:col-start-1 lg:row-start-2 [&>span]:rounded-full [&>span]:border [&>span]:border-border [&>span]:bg-foreground/[0.03] [&>span]:px-2.5 [&>span]:py-1">
         {sourceList
           .filter((s) => target.keys.includes(s.key))
           .map((s) => (
@@ -370,7 +377,7 @@ export function ClimbChart({
           ))}
         {points.some((p) => p.experiences.length > 0) && (
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-foreground" aria-hidden />
+            <span className="size-2 rounded-full bg-experience" aria-hidden />
             Experience
           </span>
         )}
@@ -570,16 +577,23 @@ function Plot({
   const layer = (
     <>
       {bands.map((band) => (
-        <path key={`${band.key}-area`} d={band.area} fill={colorOf[band.key]} fillOpacity={0.16} />
+        <path key={`${band.key}-area`} d={band.area} fill={`url(#${id}-fill-${band.key})`} />
       ))}
-      {bands.map((band) => (
+      {bands.map((band, i) => (
         <path
           key={`${band.key}-line`}
           d={band.top}
           fill="none"
           stroke={colorOf[band.key]}
-          strokeWidth={2}
+          strokeWidth={i === bands.length - 1 ? 2.25 : 1.5}
           strokeLinejoin="round"
+          style={
+            i === bands.length - 1
+              ? {
+                  filter: `drop-shadow(0 0 6px color-mix(in oklab, ${colorOf[band.key]} 45%, transparent))`,
+                }
+              : undefined
+          }
         />
       ))}
       {showCushion && (
@@ -653,6 +667,12 @@ function Plot({
     // Out of the layout flow, so a fixed pixel width never stops the page from narrowing.
     <svg width={width} height={height} className="absolute inset-0 block" aria-hidden>
       <defs>
+        {bands.map((band) => (
+          <linearGradient key={band.key} id={`${id}-fill-${band.key}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={colorOf[band.key]} stopOpacity={0.34} />
+            <stop offset="1" stopColor={colorOf[band.key]} stopOpacity={0.04} />
+          </linearGradient>
+        ))}
         <clipPath id={`${id}-plot`}>
           <rect x={plot.left} y={plot.top - 4} width={plot.width} height={plot.height + 8} />
         </clipPath>
@@ -756,8 +776,8 @@ function Plot({
               key={p.age}
               cx={scale.x(p.age)}
               cy={scale.y(at(p.age))}
-              r={4.5}
-              fill={ink.primary}
+              r={5}
+              fill="var(--viz-experience)"
               stroke="var(--card)"
               strokeWidth={2}
             />

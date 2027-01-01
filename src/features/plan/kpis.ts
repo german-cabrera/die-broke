@@ -12,6 +12,8 @@ export interface Kpi {
   text: string
   detail: string
   warning: boolean
+  /** Good news, such as money that lasts: the detail is shown in the positive color. */
+  good?: boolean
   /** A yearly or monthly amount, or null for a balance. */
   per: 'year' | 'month' | null
 }
@@ -69,6 +71,7 @@ export function planKpis({
       label: 'Money runs out',
       text: depletionAge === null ? 'Never' : `At ${depletionAge}`,
       warning: depletionAge !== null,
+      good: depletionAge === null,
       detail:
         floorBreachAge !== null && plan.floorCents > 0
           ? `Below your cushion from ${floorBreachAge}`
@@ -128,6 +131,7 @@ function retirementNumbers(
       amount: onPaceCents,
       text: '',
       warning: spareCents !== null && spareCents < 0,
+      good: spareCents !== null && spareCents >= 0,
       per: null,
       detail:
         spareCents === null
@@ -142,6 +146,7 @@ function retirementNumbers(
       amount: finite ? Math.floor(couldSpendCents / 12) : null,
       text: couldSpendCents === null ? '–' : 'No limit',
       warning: couldSpendCents === null,
+      good: couldSpendCents !== null && couldSpendCents >= plannedCents,
       per: 'month',
       detail:
         couldSpendCents === null

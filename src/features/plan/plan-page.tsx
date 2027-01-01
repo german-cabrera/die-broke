@@ -1,6 +1,17 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
+import {
+  ArrowRightIcon,
+  CompassIcon,
+  LockKeyholeIcon,
+  PencilIcon,
+  Settings2Icon,
+  TargetIcon,
+} from 'lucide-react'
+
+import { LogoMark } from '@/components/logo'
 import { RadioSwitch } from '@/components/radio-switch'
+import { SectionHeading } from '@/components/section-heading'
 import { Button } from '@/components/ui/button'
 import { useExperiences, usePlan, useSeasons } from '@/data'
 import { toFutureCents, type Plan, type Projection } from '@/engine'
@@ -142,7 +153,7 @@ export function PlanPage() {
 
       {now && tableRows ? (
         <>
-          <section aria-label="Your projection" className="rounded-xl border bg-card p-5 sm:p-6">
+          <section aria-label="Your projection" className="surface p-5 sm:p-6">
             <ClimbChart
               plan={now.plan}
               projection={now.shown}
@@ -163,7 +174,7 @@ export function PlanPage() {
             />
           </section>
           {levers && <LeversCard levers={levers} />}
-          <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
+          <section className="min-w-0 surface p-5 sm:p-6">
             <YearTable
               plan={now.plan}
               rows={tableRows}
@@ -186,20 +197,70 @@ export function PlanPage() {
               }
             />
           </section>
-          <section className="grid content-start items-start gap-6 rounded-xl border bg-card p-5 sm:p-6 lg:grid-cols-2 lg:gap-12">
+          <section className="grid content-start items-start gap-6 surface p-5 sm:p-6 lg:grid-cols-2 lg:gap-12">
             <TaxBreakdown byTax={now.projection.startByTaxCents} taxRate={now.plan.taxRate} />
             <Assumptions plan={now.plan} projection={now.projection} onEdit={openEditor} />
           </section>
         </>
       ) : (
-        <section className="grid justify-items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center">
-          <h2 className="font-heading text-xl font-semibold">Start your plan</h2>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Add your birth date, accounts and income, and your projection appears here.
-          </p>
-          <Button size="lg" onClick={openEditor}>
+        <section className="relative mt-6 grid justify-items-center gap-5 overflow-hidden surface px-6 py-16 text-center sm:py-20">
+          {/* A faint climb behind the welcome. */}
+          <svg
+            viewBox="0 0 400 120"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/2 w-full opacity-60 sm:block"
+            aria-hidden
+          >
+            <defs>
+              <linearGradient id="welcome-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="var(--viz-growth)" stopOpacity="0.22" />
+                <stop offset="1" stopColor="var(--viz-growth)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 112 C80 108 140 92 200 64 S300 8 330 8 S380 40 400 70 V120 H0 Z"
+              fill="url(#welcome-fill)"
+            />
+            <path
+              d="M0 112 C80 108 140 92 200 64 S300 8 330 8 S380 40 400 70"
+              fill="none"
+              stroke="var(--viz-growth)"
+              strokeOpacity="0.5"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <LogoMark className="relative size-12" />
+          <div className="relative grid gap-2">
+            <h2 className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              Spend your money on your life
+            </h2>
+            <p className="max-w-lg text-pretty text-muted-foreground">
+              Find your number, what you could spend once you retire, and what each experience you
+              want really costs. Add your birth date, accounts and income to begin.
+            </p>
+          </div>
+          <Button size="lg" variant="brand" className="relative h-11 px-5" onClick={openEditor}>
             Start your plan
+            <ArrowRightIcon data-icon="inline-end" />
           </Button>
+          <ul className="relative mt-4 grid gap-3 text-left text-sm sm:grid-cols-3">
+            {(
+              [
+                [TargetIcon, 'Your number', "What you need when you retire, and if you're on pace"],
+                [CompassIcon, 'Your life', 'Experiences placed in the seasons they fit'],
+                [LockKeyholeIcon, 'Private', 'Saved in this browser, never sent anywhere'],
+              ] as const
+            ).map(([Icon, title, text]) => (
+              <li key={title} className="flex max-w-60 gap-3 tile bg-card/60 p-3 backdrop-blur-sm">
+                <Icon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                <span>
+                  <span className="block font-medium">{title}</span>
+                  <span className="text-muted-foreground">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -239,19 +300,27 @@ export function Assumptions({
     ['Safety cushion', plan.floorCents > 0 ? formatCentsCompact(plan.floorCents) : 'None'],
   ]
   return (
-    <section aria-label="Assumptions" className="grid gap-2">
-      <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-sm font-medium">Assumptions</h3>
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={onEdit}>
-          Edit
-        </Button>
-      </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+    <section aria-label="Assumptions" className="grid content-start gap-3">
+      <SectionHeading
+        level={3}
+        icon={Settings2Icon}
+        title="Assumptions"
+        actions={
+          <Button variant="ghost" size="sm" className="mt-0.5" onClick={onEdit}>
+            <PencilIcon data-icon="inline-start" />
+            Edit
+          </Button>
+        }
+      />
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-sm">
         {items.map(([label, value]) => (
-          <Fragment key={label}>
+          <div
+            key={label}
+            className="col-span-2 grid grid-cols-subgrid border-b border-dashed border-border py-1.5 last:border-b-0"
+          >
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-right tabular-nums">{value}</dd>
-          </Fragment>
+            <dd className="text-right font-medium tabular-nums">{value}</dd>
+          </div>
         ))}
       </dl>
     </section>
