@@ -24,6 +24,9 @@ import { cn } from '@/lib/utils'
 import { laneColumns, laneItems, type LaneColumn, type LaneItem } from './lane'
 
 const ink = { primary: 'var(--foreground)', secondary: 'var(--muted-foreground)' }
+/** Money in the accent, experiences warm, as on the Plan tab. */
+const money = 'var(--viz-growth)'
+const experience = 'var(--viz-experience)'
 /** The dollar axis, kept still on the left while the years scroll. */
 const AXIS_WIDTH = 56
 /** Room above the plot for the peak's label, and below it for the ages and years. */
@@ -219,7 +222,9 @@ export function LifeChart({
               {age === null ? 'Today' : `Age ${age} · ${year}`}
             </span>
             {seasonNow && (
-              <span className="rounded-full border px-2 text-xs">{seasonNow.name}</span>
+              <span className="rounded-full bg-experience/15 px-2 py-px text-xs font-medium text-experience">
+                {seasonNow.name}
+              </span>
             )}
             {age !== null && (
               <span className="rounded-full border px-2 text-xs">
@@ -240,7 +245,7 @@ export function LifeChart({
                 </span>
               ))}
           </p>
-          <p className="font-heading text-4xl font-semibold tracking-tight tabular-nums">
+          <p className="bg-gradient-to-b from-foreground to-foreground/65 bg-clip-text font-heading text-4xl font-semibold tracking-tighter text-transparent tabular-nums sm:text-[2.75rem] sm:leading-[1.15]">
             {formatDollars(valueCents)}
           </p>
           <p className="truncate text-sm text-muted-foreground">
@@ -282,14 +287,14 @@ export function LifeChart({
         </div>
       </div>
 
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <figcaption className="flex flex-wrap gap-1.5 text-xs text-muted-foreground [&>span]:rounded-full [&>span]:border [&>span]:border-border [&>span]:bg-foreground/[0.03] [&>span]:px-2.5 [&>span]:py-1">
         <span className="flex items-center gap-1.5">
-          <span className="w-3 border-t-2 border-foreground" aria-hidden />
+          <span className="w-3 border-t-2 border-[var(--viz-growth)]" aria-hidden />
           Your money
         </span>
         {items.some((i) => !i.done) && (
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-foreground" aria-hidden />
+            <span className="size-2 rounded-full bg-experience" aria-hidden />
             Experience
           </span>
         )}
@@ -517,6 +522,10 @@ function MoneyPlot({
         <clipPath id={`${id}-plot`}>
           <rect x={plot.left} y={0} width={plot.width} height={height} />
         </clipPath>
+        <linearGradient id={`${id}-wash`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={money} stopOpacity={0.3} />
+          <stop offset="1" stopColor={money} stopOpacity={0.02} />
+        </linearGradient>
       </defs>
       {retires && (
         <g>
@@ -557,7 +566,7 @@ function MoneyPlot({
         ))}
 
       <g clipPath={`url(#${id}-plot)`}>
-        <path d={wash} fill={ink.primary} fillOpacity={0.06} />
+        <path d={wash} fill={`url(#${id}-wash)`} />
         {cushion && (
           <path
             d={cushion}
@@ -583,41 +592,57 @@ function MoneyPlot({
             key={item.id}
             d={alongCurve(item)}
             fill="none"
-            stroke={ink.primary}
-            strokeOpacity={item.id === picked?.id ? 0.35 : 0.18}
+            stroke={experience}
+            strokeOpacity={item.id === picked?.id ? 0.6 : 0.3}
             strokeWidth={item.id === picked?.id ? 10 : 7}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         ))}
-        <path d={curve} fill="none" stroke={ink.primary} strokeWidth={2} strokeLinejoin="round" />
+        <path
+          d={curve}
+          fill="none"
+          stroke={money}
+          strokeWidth={2.25}
+          strokeLinejoin="round"
+          style={{ filter: `drop-shadow(0 0 6px color-mix(in oklab, ${money} 45%, transparent))` }}
+        />
         {oneOffAges.map((a) => (
           <circle
             key={a}
             cx={scale.x(a)}
             cy={scale.y(at(a))}
-            r={4}
-            fill={ink.primary}
+            r={4.5}
+            fill={experience}
             stroke="var(--card)"
             strokeWidth={2}
           />
         ))}
         {picked && picked.startAge === picked.endAge && (
-          <circle
-            cx={scale.x(picked.startAge)}
-            cy={scale.y(at(picked.startAge))}
-            r={6.5}
-            fill={ink.primary}
-            stroke="var(--card)"
-            strokeWidth={2.5}
-          />
+          <>
+            <circle
+              cx={scale.x(picked.startAge)}
+              cy={scale.y(at(picked.startAge))}
+              r={12}
+              fill={experience}
+              fillOpacity={0.18}
+            />
+            <circle
+              cx={scale.x(picked.startAge)}
+              cy={scale.y(at(picked.startAge))}
+              r={6.5}
+              fill={experience}
+              stroke="var(--card)"
+              strokeWidth={2.5}
+            />
+          </>
         )}
         <circle
           cx={scale.x(peak.age)}
           cy={scale.y(peak.balanceCents)}
           r={4}
           fill="var(--card)"
-          stroke={ink.primary}
+          stroke={money}
           strokeWidth={2}
         />
         {peakLabelled && (
@@ -740,9 +765,11 @@ function SeasonLane({
           <div
             key={column.key}
             className={cn(
-              'absolute inset-y-0 rounded-md',
+              'absolute inset-y-0 rounded-lg',
               index !== undefined &&
-                (index % 2 === 0 ? 'bg-foreground/[0.05]' : 'bg-foreground/[0.09]'),
+                (index % 2 === 0
+                  ? 'bg-foreground/[0.035] ring-1 ring-foreground/[0.05] ring-inset'
+                  : 'bg-foreground/[0.06] ring-1 ring-foreground/[0.06] ring-inset'),
             )}
             // A 2px gap between columns.
             style={{ left: left + 1, width: Math.max(0, width - 2) }}
@@ -750,7 +777,7 @@ function SeasonLane({
             {column.season && width >= 44 ? (
               <button
                 type="button"
-                className="block h-6.5 max-w-full truncate px-1.5 text-left text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
+                className="block h-6.5 max-w-full truncate px-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
                 title={`${column.season.name}, ${column.season.startAge} to ${column.season.endAge}`}
                 onClick={() => onShowGroup(column.key)}
               >
@@ -838,11 +865,11 @@ function Chip({
       title={label}
       onClick={onClick}
       className={cn(
-        'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-left text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-left text-xs shadow-[0_1px_2px_oklch(0_0_0/25%)] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         width < CHIP_AGE_MIN && 'justify-center px-0',
         selected
-          ? 'border-foreground bg-foreground text-background'
-          : 'bg-card hover:border-foreground/40',
+          ? 'border-experience/70 bg-experience/20 text-foreground'
+          : 'border-border bg-card hover:border-experience/40 hover:bg-[color-mix(in_oklab,var(--experience)_6%,var(--card))]',
         item.done && !selected && 'opacity-60',
       )}
     >
@@ -850,11 +877,7 @@ function Chip({
         className={cn(
           'shrink-0 rounded-full',
           item.startAge === item.endAge ? 'size-2' : 'h-1.5 w-3',
-          item.approximate
-            ? cn('border-[1.5px]', selected ? 'border-background' : 'border-foreground')
-            : selected
-              ? 'bg-background'
-              : 'bg-foreground',
+          item.approximate ? 'border-[1.5px] border-experience' : 'bg-experience',
         )}
         aria-hidden
       />
@@ -862,7 +885,7 @@ function Chip({
         <span
           className={cn(
             'shrink-0 tabular-nums',
-            selected ? 'text-background/75' : 'text-muted-foreground',
+            selected ? 'text-foreground/75' : 'text-muted-foreground',
           )}
         >
           {ages}
